@@ -63,6 +63,7 @@ class Simulation:
         self.street_goal: dict[str, tuple[int, int]] = {}
         self.proposals: dict[str, Proposal] = {}
         self.danger_logged: dict[str, float] = {}
+        self.last_intent: dict[str, tuple[str, str, bool, str]] = {}   # acao, pensamento, aceita, resultado
         self.tick = 0
         self._setup()
 
@@ -564,6 +565,7 @@ class Simulation:
             intent = self.brain.decide(self.persona(p), obs[pid])
             ok, result, payload, seen = self.apply(p, intent)
             p.last_result = result
+            self.last_intent[pid] = (intent.acao, intent.pensamento or "", ok, result)
             origin = getattr(self.brain, "origin", {}).get(pid, "regras")
             payload = {"intencao": intent.model_dump(exclude_none=True), "origem": origin, **payload}
             self.log.emit(t, pid, intent.acao, payload, status="accepted" if ok else "rejected",
