@@ -107,7 +107,7 @@ def events_for_ui(sim: Simulation, since_seq: int = 0) -> list[dict]:
     return out
 
 
-def memories_for_ui(sim: Simulation, k: int = 12) -> dict:
+def memories_for_ui(sim: Simulation, k: int = 40) -> dict:
     return {pid: [{"t": m.tick, "tipo": m.kind, "texto": m.text, "fonte": m.source} for m in mems[-k:]]
             for pid, mems in sim.memories.items()}
 

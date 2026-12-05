@@ -194,7 +194,7 @@ class MockBrain:
             dest = persona.workplace
         elif 17 <= hour < 21:
             if st["evening"] is None or st["evening"][0] != obs.tick // 144:
-                st["evening"] = (obs.tick // 144, r.choice(["Padaria São Jorge", "Mercado Central",
+                st["evening"] = (obs.tick // 144, r.choice(["Padaria São Jorge", "Mercearia Central",
                                                              "Igreja Matriz", "rua", persona.home]))
             dest = st["evening"][1]
         else:

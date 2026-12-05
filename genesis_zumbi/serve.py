@@ -30,6 +30,8 @@ from .metrics import institutions, milestones, summarize
 
 STUDIO = Path(__file__).resolve().parent.parent / "studio"
 MAX_STEPS_PER_CALL = 144
+MAX_HUMANS = 300      # limite da interface; o motor aceita mais pela linha de comando
+MAX_TICKS = 4320      # 30 dias simulados
 
 
 class Session:
@@ -44,8 +46,12 @@ class Session:
         cond = cfg.get("condicao", "zombie_visible")
         if cond not in CONDITIONS:
             raise ValueError(f"condição inválida: {cond}")
-        sc = Scenario(seed=seed, condition=cond, n_humans=int(cfg.get("habitantes", 30)),
-                      ticks=int(cfg.get("turnos", 432)))
+        n_humans, ticks = int(cfg.get("habitantes", 30)), int(cfg.get("turnos", 432))
+        if not 1 <= n_humans <= MAX_HUMANS:
+            raise ValueError(f"habitantes deve estar entre 1 e {MAX_HUMANS}")
+        if not 1 <= ticks <= MAX_TICKS:
+            raise ValueError(f"turnos deve estar entre 1 e {MAX_TICKS}")
+        sc = Scenario(seed=seed, condition=cond, n_humans=n_humans, ticks=ticks)
         sc.validate()
         log = EventLog()
         brain_spec = str(cfg.get("cerebro", "mock"))

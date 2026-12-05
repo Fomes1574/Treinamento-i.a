@@ -10,7 +10,7 @@ BUILDING_W, BUILDING_H = 8, 6
 # (nome, tipo). As 6 casas são residências; os outros são locais de trabalho.
 BUILDING_SPECS = [
     ("Casa Azul", "casa"), ("Casa Verde", "casa"), ("Padaria São Jorge", "trabalho"),
-    ("Mercado Central", "trabalho"), ("Casa Amarela", "casa"), ("Escola Municipal", "trabalho"),
+    ("Mercearia Central", "trabalho"), ("Casa Amarela", "casa"), ("Escola Municipal", "trabalho"),
     ("Clínica Bem-Estar", "trabalho"), ("Casa Branca", "casa"), ("Igreja Matriz", "trabalho"),
     ("Casa Rosa", "casa"), ("Prefeitura", "trabalho"), ("Casa Cinza", "casa"),
 ]
@@ -56,6 +56,7 @@ class World:
     def __init__(self) -> None:
         self.walls: set[tuple[int, int]] = set()
         self.buildings: dict[str, Building] = {}
+        self._interior: dict[tuple[int, int], Building] = {}
         self.door_at: dict[tuple[int, int], str] = {}
         for i, (name, kind) in enumerate(BUILDING_SPECS):
             col, row = i % 4, i // 4
@@ -69,6 +70,9 @@ class World:
                     edge = x in (x0, x0 + BUILDING_W - 1) or y in (y0, y0 + BUILDING_H - 1)
                     if edge and (x, y) != door:
                         self.walls.add((x, y))
+            for cell in b.interior():
+                self._interior[cell] = b
+        self._route_cache: dict = {}
 
     # --- geometria -------------------------------------------------------
     @staticmethod
@@ -84,10 +88,7 @@ class World:
         return True
 
     def building_of(self, p: tuple[int, int]) -> Building | None:
-        for b in self.buildings.values():
-            if b.contains(p):
-                return b
-        return None
+        return self._interior.get(p)
 
     def place_name(self, p: tuple[int, int]) -> str:
         b = self.building_of(p)
@@ -137,29 +138,69 @@ class World:
         return self.passable(b) or b in self.door_at
 
     def next_step(self, start: tuple[int, int], goal: tuple[int, int]) -> tuple[int, int] | None:
-        """BFS determinístico; devolve o próximo passo ou None se não houver rota."""
+        """BFS determinístico; devolve o próximo passo ou None se não houver rota.
+
+        Mesma ordem de vizinhos e mesmo resultado da BFS original; mais rápida porque
+        (1) recusa de imediato rotas que atravessariam uma porta fechada,
+        (2) consulta um conjunto de células bloqueadas montado uma vez por chamada e
+        (3) guarda o resultado por (início, destino, estado das portas)."""
         if start == goal:
             return start
-        prev: dict[tuple[int, int], tuple[int, int]] = {start: start}
-        q = deque([start])
+        closed = tuple(b.door for b in self.buildings.values() if b.door_closed())
+        bs, bg = self._interior.get(start), self._interior.get(goal)
+        if bs is not bg:
+            for b in (bs, bg):
+                if b is not None and b.door in closed:
+                    return None
+        key = (start, goal, closed)
+        cache = self._route_cache
+        if key in cache:
+            return cache[key]
+        # grade com moldura: índice = (y+1)*(W+2) + (x+1); 1 = bloqueado
+        PW = WIDTH + 2
+        grid = bytearray(self._static_grid())
+        for (x, y) in closed:
+            grid[(y + 1) * PW + x + 1] = 1
+        s_i, g_i = (start[1] + 1) * PW + start[0] + 1, (goal[1] + 1) * PW + goal[0] + 1
+        offs = [(dy * PW + dx, dx, dy) for dx, dy in NEIGHBORS8]
+        prev = {s_i: s_i}
+        q = deque([s_i])
+        pop, push = q.popleft, q.append
         while q:
-            cur = q.popleft()
-            if cur == goal:
+            cur = pop()
+            if cur == g_i:
                 break
-            for dx, dy in NEIGHBORS8:
-                nxt = (cur[0] + dx, cur[1] + dy)
-                if nxt in prev or not self.passable(nxt):
+            for off, dx, dy in offs:
+                nxt = cur + off
+                if nxt in prev or grid[nxt]:
                     continue
-                if dx and dy and not (self.passable((cur[0] + dx, cur[1])) and self.passable((cur[0], cur[1] + dy))):
+                if dx and dy and (grid[cur + dx] or grid[cur + dy * PW]):
                     continue
                 prev[nxt] = cur
-                q.append(nxt)
-        if goal not in prev:
-            return None
-        step = goal
-        while prev[step] != start:
-            step = prev[step]
-        return step
+                push(nxt)
+        if g_i not in prev:
+            result = None
+        else:
+            step = g_i
+            while prev[step] != s_i:
+                step = prev[step]
+            result = (step % PW - 1, step // PW - 1)
+        if len(cache) > 200_000:
+            cache.clear()
+        cache[key] = result
+        return result
+
+    def _static_grid(self) -> bytes:
+        g = getattr(self, "_grid_cache", None)
+        if g is None:
+            PW, PH = WIDTH + 2, HEIGHT + 2
+            arr = bytearray(b"\x01" * (PW * PH))
+            for y in range(HEIGHT):
+                for x in range(WIDTH):
+                    if (x, y) not in self.walls:
+                        arr[(y + 1) * PW + x + 1] = 0
+            g = self._grid_cache = bytes(arr)
+        return g
 
     def step_away(self, start: tuple[int, int], threat: tuple[int, int]) -> tuple[int, int]:
         best, best_d = start, self.dist(start, threat)

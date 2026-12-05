@@ -131,7 +131,7 @@ STYLE = {  # nome -> (parede, telhado, altura, tipo de telhado)
     "Casa Azul": ("B9C3C7", "4E6E86", 2.6, "gable"), "Casa Verde": ("B8C1A6", "5B7A4F", 2.4, "gable"),
     "Casa Amarela": ("D8C78F", "8E6A45", 2.6, "gable"), "Casa Branca": ("DEDAD0", "7A6B60", 2.5, "gable"),
     "Casa Rosa": ("D7B3AA", "8B5048", 2.4, "gable"), "Casa Cinza": ("A9AAA6", "565C60", 2.7, "gable"),
-    "Padaria São Jorge": ("D1B48D", "A2603F", 2.8, "gable"), "Mercado Central": ("B9B29B", "5F7B72", 3.2, "flat"),
+    "Padaria São Jorge": ("D1B48D", "A2603F", 2.8, "gable"), "Mercearia Central": ("B9B29B", "5F7B72", 3.2, "flat"),
     "Escola Municipal": ("C7B9A0", "506F78", 4.4, "flat"), "Clínica Bem-Estar": ("D4D6CB", "6C8892", 4.0, "flat"),
     "Igreja Matriz": ("C9B89E", "7C5E50", 5.2, "gable"), "Prefeitura": ("C8C0AA", "5E7076", 4.8, "flat"),
 }

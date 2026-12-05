@@ -13,7 +13,7 @@ FIRST_NAMES = [
 SURNAMES = ["Silva", "Souza", "Oliveira", "Santos", "Lima", "Costa", "Pereira", "Almeida", "Ferreira",
             "Rodrigues", "Gomes", "Martins", "Araújo", "Barbosa", "Ribeiro", "Carvalho", "Rocha", "Dias"]
 JOBS = {
-    "padeiro": "Padaria São Jorge", "comerciante": "Mercado Central", "professor": "Escola Municipal",
+    "padeiro": "Padaria São Jorge", "comerciante": "Mercearia Central", "professor": "Escola Municipal",
     "enfermeiro": "Clínica Bem-Estar", "padre": "Igreja Matriz", "servidor": "Prefeitura",
     "aposentado": None, "estudante": "Escola Municipal", "médico": "Clínica Bem-Estar",
 }
