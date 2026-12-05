@@ -1,0 +1,55 @@
+"""Habitantes. O estado de infecção é oculto: só o motor o lê."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+FIRST_NAMES = [
+    "Ana", "Bruno", "Carla", "Diego", "Elisa", "Fábio", "Gabriela", "Heitor", "Isabel", "João",
+    "Karina", "Lucas", "Marta", "Nelson", "Olívia", "Paulo", "Quitéria", "Rui", "Sônia", "Tiago",
+    "Úrsula", "Vítor", "Wanda", "Xavier", "Yara", "Zé", "Beatriz", "Caio", "Denise", "Edson",
+    "Fernanda", "Gustavo", "Helena", "Igor", "Joana", "Leonardo", "Mariana", "Otávio", "Patrícia", "Renato",
+    "Silvia", "Tânia", "Valter", "Rosa", "Murilo", "Lívia", "Antônio", "Cecília", "Davi", "Regina",
+]
+JOBS = {
+    "padeiro": "Padaria São Jorge", "comerciante": "Mercado Central", "professor": "Escola Municipal",
+    "enfermeiro": "Clínica Bem-Estar", "padre": "Igreja Matriz", "servidor": "Prefeitura",
+    "aposentado": None, "estudante": "Escola Municipal", "médico": "Clínica Bem-Estar",
+}
+CLOTHES = ["casaco azul", "camisa vermelha", "vestido verde", "jaqueta preta", "camiseta amarela",
+           "blusa branca", "macacão cinza", "suéter marrom", "camisa xadrez", "avental"]
+BUILDS = ["alto", "baixo", "magro", "corpulento", "de cabelo grisalho", "de óculos", "de boné", "de barba"]
+
+# estados ocultos
+HUMAN, INCUBATING, ZOMBIE, DEAD, DESTROYED = "human", "incubating", "zombie", "dead", "destroyed"
+
+
+@dataclass
+class Person:
+    pid: str
+    name: str
+    age: int
+    job: str
+    home: str                      # bid
+    workplace: str | None          # bid
+    traits: dict[str, float]
+    appearance: str
+    pos: tuple[int, int]
+    status: str = HUMAN
+    turn_at: int | None = None     # incubação -> zumbi (oculto)
+    reanimate_at: int | None = None
+    wounded: bool = False          # ferida visível de mordida
+    known: set[str] = field(default_factory=set)   # pids cujo nome conhece
+    is_outsider: bool = False
+    # estado mental (escrito pelo cérebro, lido só por ele e pelas métricas)
+    danger: float = 0.0
+    last_result: str = ""
+    plan: dict | None = None
+
+    @property
+    def acts(self) -> bool:
+        """Pode tomar decisões (humano, mesmo incubando sem saber)."""
+        return self.status in (HUMAN, INCUBATING)
+
+    @property
+    def alive_human(self) -> bool:
+        return self.status in (HUMAN, INCUBATING)

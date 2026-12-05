@@ -1,0 +1,147 @@
+"""Métricas calculadas só a partir do registro de eventos (nunca do estado interno)."""
+from __future__ import annotations
+
+import statistics
+from collections import Counter
+
+from .eventlog import EventLog
+from .perception import FORBIDDEN_TERMS
+
+PRECAUTIONS = {"trancar_porta", "barricar", "fugir"}
+
+
+def milestones(log: EventLog) -> dict[str, dict[str, int | None]]:
+    """t_contact, t_notice, t_belief, t_warn, t_precaution, t_first_label por habitante."""
+    people = [r[0] for r in log.db.execute("SELECT pid FROM people WHERE run_id=? AND pid LIKE 'h%'",
+                                           (log.run_id,))]
+    m = {pid: dict(t_contact=None, t_notice=None, t_belief=None, t_warn=None, t_precaution=None,
+                   t_first_label=None) for pid in people}
+
+    def first(pid: str, key: str, tick: int) -> None:
+        if pid in m and m[pid][key] is None:
+            m[pid][key] = tick
+
+    attackers_of_zombies = set()
+    for e in log.events():
+        t, a, typ, pay = e["tick"], e["actor"], e["type"], e["payload"]
+        if typ == "avistamento":
+            first(pay["observador"], "t_contact", t)
+            first(pay["observador"], "t_notice", t)
+        elif typ == "mordida":
+            first(pay["vitima"], "t_contact", t)
+            first(pay["vitima"], "t_notice", t)
+            for w in e["visible_to"]:
+                first(w, "t_notice", t)
+        elif typ in ("batidas", "transformacao", "porta_arrombada"):
+            for w in e["visible_to"]:
+                first(w, "t_notice", t)
+        elif typ in ("falar", "gritar") and e["status"] == "accepted":
+            if pay.get("aviso"):
+                first(a, "t_warn", t)
+                for w in e["visible_to"]:
+                    first(w, "t_notice", t)
+            text = (pay.get("texto") or "").lower()
+            if any(term in text for term in FORBIDDEN_TERMS):
+                first(a, "t_first_label", t)
+        elif typ == "crenca" and pay["perigo"] >= 0.6:
+            first(a, "t_belief", t)
+        if e["status"] == "accepted" and typ in PRECAUTIONS:
+            first(a, "t_precaution", t)
+        if typ == "atacar" and e["status"] == "accepted" and str(pay.get("alvo", "")).startswith("z"):
+            attackers_of_zombies.add(a)
+            first(a, "t_precaution", t)
+        if typ in ("falar", "gritar", "esperar") or e["status"] in ("accepted", "rejected"):
+            thought = ((pay.get("intencao") or {}).get("pensamento") or "").lower()
+            if thought and any(term in thought for term in FORBIDDEN_TERMS):
+                first(a, "t_first_label", t)
+    return m
+
+
+def summarize(log: EventLog) -> dict:
+    ms = milestones(log)
+    out = {}
+    for key in ("t_contact", "t_notice", "t_belief", "t_warn", "t_precaution", "t_first_label"):
+        vals = [v[key] for v in ms.values() if v[key] is not None]
+        out[key] = {"n": len(vals), "mediana": statistics.median(vals) if vals else None,
+                    "primeiro": min(vals) if vals else None}
+    end = log.events("fim")
+    out["censo_final"] = end[-1]["payload"] if end else None
+    out["mordidas"] = len(log.events("mordida"))
+    out["propostas"] = len(log.events("propor_regra"))
+    rejected = Counter(e["type"] for e in log.events() if e["status"] == "rejected")
+    out["rejeitadas"] = dict(rejected)
+    return out
+
+
+def institutions(log: EventLog) -> list[dict]:
+    """Quem propôs qual regra, onde, com que procedimento, quem votou o quê e o resultado."""
+    names = dict(log.db.execute("SELECT pid, name FROM people WHERE run_id=?", (log.run_id,)).fetchall())
+    bnames = {}
+    from .world import BUILDING_SPECS
+    for i, (n, _) in enumerate(BUILDING_SPECS):
+        bnames[f"b{i:02d}"] = n
+    props = {}
+    for e in log.events("propor_regra"):
+        if e["status"] != "accepted":
+            continue
+        p = e["payload"]
+        props[p["proposta"]] = {"id": p["proposta"], "tick": e["tick"], "autor": names[e["actor"]],
+                                "predio": bnames[p["predio"]], "texto": p["texto"],
+                                "procedimento": p["procedimento"], "votos": {names[e["actor"]]: "sim (autor)"},
+                                "resultado": "adotada" if p["procedimento"] == "decreto" else "aberta"}
+    for e in log.events("votar"):
+        if e["status"] == "accepted":
+            props[e["payload"]["proposta"]]["votos"][names[e["actor"]]] = e["payload"]["voto"]
+    for e in log.events("votacao_encerrada"):
+        props[e["payload"]["proposta"]]["resultado"] = e["payload"]["resultado"]
+    return list(props.values())
+
+
+def warning_network(log: EventLog) -> list[tuple[str, str, int]]:
+    """Arestas (quem avisou, quem ouviu, tick) — a difusão do alerta."""
+    names = dict(log.db.execute("SELECT pid, name FROM people WHERE run_id=?", (log.run_id,)).fetchall())
+    edges = []
+    for e in log.events():
+        if e["type"] in ("falar", "gritar") and e["status"] == "accepted" and e["payload"].get("aviso"):
+            for w in e["visible_to"]:
+                edges.append((names.get(e["actor"], e["actor"]), names.get(w, w), e["tick"]))
+    return edges
+
+
+def tick_to_clock(tick: int | None, start_hour: int = 8, minutes: int = 10) -> str:
+    if tick is None:
+        return "—"
+    total = start_hour * 60 + tick * minutes
+    return f"dia {total // 1440 + 1}, {(total % 1440) // 60:02d}h{total % 60:02d}"
+
+
+def report_markdown(log: EventLog) -> str:
+    s = summarize(log)
+    run = log.db.execute("SELECT seed, condition, brain FROM runs WHERE run_id=?", (log.run_id,)).fetchone()
+    lines = [f"# Execução {log.run_id}", "",
+             f"- Semente: {run[0]} · Condição: `{run[1]}` · Cérebro: `{run[2]}`",
+             f"- Censo final: {s['censo_final']}", f"- Mordidas: {s['mordidas']}", "",
+             "## Marcos (tempo simulado)", "", "| Marco | Habitantes que chegaram | Primeiro | Mediana |",
+             "|---|---|---|---|"]
+    label = {"t_contact": "Viu o atacante", "t_notice": "Percebeu algo errado", "t_belief": "Acreditou no perigo (≥0,6)",
+             "t_warn": "Avisou alguém", "t_precaution": "Tomou precaução", "t_first_label": "Usou a palavra 'zumbi'"}
+    for k, name in label.items():
+        v = s[k]
+        med = None if v["mediana"] is None else int(v["mediana"])
+        lines.append(f"| {name} | {v['n']} | {tick_to_clock(v['primeiro'])} | {tick_to_clock(med)} |")
+    lines += ["", "## Leis criadas pelos habitantes", ""]
+    inst = institutions(log)
+    if not inst:
+        lines.append("Nenhuma regra foi proposta.")
+    for p in inst:
+        votes = ", ".join(f"{k}: {v}" for k, v in p["votos"].items()) or "sem votos"
+        lines.append(f"- **{p['id']}** ({tick_to_clock(p['tick'])}, {p['predio']}) — \"{p['texto']}\" "
+                     f"— proposta por **{p['autor']}**, {p['procedimento']} → **{p['resultado']}** ({votes})")
+    edges = warning_network(log)
+    lines += ["", f"## Difusão de avisos: {len(edges)} vezes alguém ouviu um alerta", ""]
+    for a, b, t in edges[:15]:
+        lines.append(f"- {tick_to_clock(t)}: {a} → {b}")
+    if len(edges) > 15:
+        lines.append(f"- … mais {len(edges) - 15}")
+    lines += ["", f"Ações rejeitadas pelo motor: {s['rejeitadas']}"]
+    return "\n".join(lines)

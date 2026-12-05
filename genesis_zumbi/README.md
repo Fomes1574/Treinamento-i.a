@@ -1,0 +1,100 @@
+# Genesis — prova de conceito: 1 zumbi numa cidade pequena
+
+Primeiro experimento do projeto Genesis (ver `PLANO.md` e os relatórios em `reports/`).
+Uma cidade com 30 habitantes, 12 prédios e um forasteiro que morde quem encontra. A pergunta é:
+**quanto tempo até as pessoas perceberem, acreditarem, avisarem umas às outras e se protegerem? E que
+regras elas criam quando se trancam nos prédios?**
+
+Ninguém programou "fuja do zumbi" nem "crie uma lei". O motor só define a física do mundo: mordida,
+incubação, portas, visão e audição. Cada habitante decide sozinho com base no que percebe.
+
+## Princípios implementados
+
+| Princípio (PLANO.md) | Como está no código |
+|---|---|
+| O motor é a autoridade sobre os fatos | `engine.py` valida cada intenção (`apply`). Infecção, mordida, morte e portas são regras do motor, e o agente nunca "declara" um resultado. |
+| Ninguém é onisciente | `perception.py` monta só o que o habitante vê (linha de visão, paredes, noite), ouve (fala num raio de 4, grito num raio de 12, atravessando paredes) e lembra. |
+| Sem rótulo "zumbi" | O motor nunca escreve "zumbi". O atacante aparece só pela aparência (fenótipo), que depende da condição experimental. Um teste garante que não há vazamento. |
+| Liberdade de decisão | O cérebro devolve uma `Intent` (ir, falar, gritar, trancar, barricar, atacar, fugir, propor regra, votar...). As regras e o próprio procedimento (maioria, unanimidade ou decreto) são escolhidos pelos agentes. |
+| Saber quem fez cada lei | Registro de eventos **append-only** em SQLite (`eventlog.py`; gatilhos impedem UPDATE e DELETE). As leis, autores e votos saem de consultas a esse registro (`metrics.institutions`). |
+| Reprodutibilidade | Geradores aleatórios separados por subsistema, ordem embaralhada por semente e cache de respostas do LLM por hash. A mesma semente gera um registro idêntico byte a byte (teste). |
+
+## Como rodar
+
+Precisa de Python 3.11+ e `pydantic`.
+
+```bash
+pip install pydantic pytest
+
+# uma execução (cérebro por regras, sem LLM)
+python -m genesis_zumbi.run --seed 1000 --condition zombie_visible
+python -m genesis_zumbi.run --seed 1000 --condition control_no_symptoms --db saida/s1000.sqlite
+
+# protocolo: 10 sementes pareadas x 2 condições
+python -m genesis_zumbi.experimento --seeds 10 --out resultados/experimento_mock_10sementes.md
+
+# testes de invariantes
+python -m pytest -q
+```
+
+### Com IA de linguagem (os agentes escrevem as próprias falas e leis)
+
+```bash
+# local, de graça, com Ollama (https://ollama.com): ollama pull qwen3:8b
+python -m genesis_zumbi.run --brain ollama:qwen3:8b --humans 12 --ticks 144 --db saida/llm.sqlite
+
+# qualquer servidor compatível com OpenAI (vLLM, LM Studio, llama.cpp server)
+OPENAI_BASE_URL=http://localhost:8000/v1 python -m genesis_zumbi.run --brain openai:NOME_DO_MODELO
+
+# Claude (pip install anthropic; a chave fica numa variável de ambiente, nunca no repositório)
+ANTHROPIC_API_KEY=... python -m genesis_zumbi.run --brain claude:claude-haiku-5-5 --humans 10 --ticks 72
+```
+
+O LLM é chamado só quando algo saliente acontece (viu alguém estranho, ouviu um grito, há votação aberta)
+ou a cada 6 turnos. Nos outros turnos, o agente segue o plano escolhido ou a rotina. Cada chamada fica
+gravada em `llm_calls` (prompt, resposta e tokens). Repetir a execução com o mesmo arquivo `--db` reaproveita
+o cache e reproduz tudo.
+
+## Condições experimentais
+
+- `zombie_visible`: o atacante aparece como "pele acinzentada, olhar vidrado, cambaleia, não responde quando
+  chamado e avança de boca aberta".
+- `control_no_symptoms`: **mesma doença, mesmos parâmetros**, mas o atacante aparece só como "parece muito doente e
+  confuso, fica agressivo quando alguém se aproxima".
+
+A diferença entre as duas mede o efeito da *aparência* na reação social, separado da mecânica da infecção.
+
+## Métricas (calculadas só a partir do registro)
+
+`t_contact` (viu o atacante), `t_notice` (percebeu algo: viu, presenciou uma mordida, ouviu um aviso ou batidas),
+`t_belief` (crença de perigo ≥ 0,6), `t_warn` (avisou alguém), `t_precaution` (trancou, barricou, fugiu ou
+atacou o atacante) e `t_first_label` (usou espontaneamente a palavra "zumbi"; com LLM).
+
+## Limitações honestas
+
+- **Com o cérebro `mock`, as leis vêm de uma lista fixa de modelos** (`brains/mock.py`). O mock decide *quando*
+  propor, *qual* modelo, *com que procedimento* e *como votar*, mas não escreve texto novo. Leis escritas pelos
+  próprios agentes exigem o cérebro com LLM.
+- O mock reage a palavras-chave das descrições. É uma linha de base e uma ablação, não um modelo de psicologia.
+- Os parâmetros da infecção (mordida 35% por turno, incubação de 6 a 18 h, zumbi com metade da velocidade)
+  são **chutes iniciais para calibrar**, não dados de fonte.
+- Sem comida, sono, armas ou família por enquanto. As leis aprovadas não são impostas pelo motor: elas
+  só existem como texto aceito pelo grupo, como na vida real, até alguém agir para fazê-las cumprir.
+
+## Estrutura
+
+```
+genesis_zumbi/
+  config.py        parâmetros do cenário
+  world.py         mapa, prédios, portas, linha de visão, rotas
+  entities.py      habitantes (estado de infecção oculto)
+  intent.py        esquema Pydantic das intenções
+  perception.py    observação e texto para o LLM (sem vazamento)
+  engine.py        tick: percepção -> decisão -> validação -> efeitos -> registro
+  eventlog.py      SQLite append-only + cache de LLM
+  metrics.py       marcos, leis com autores, rede de avisos, relatório
+  brains/          mock (regras), chaos (testes), llm (Ollama / OpenAI-compat / Claude / replay)
+  run.py           uma execução
+  experimento.py   várias sementes x condições
+tests/test_invariantes.py
+```
