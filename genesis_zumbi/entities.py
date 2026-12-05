@@ -10,6 +10,8 @@ FIRST_NAMES = [
     "Fernanda", "Gustavo", "Helena", "Igor", "Joana", "Leonardo", "Mariana", "Otávio", "Patrícia", "Renato",
     "Silvia", "Tânia", "Valter", "Rosa", "Murilo", "Lívia", "Antônio", "Cecília", "Davi", "Regina",
 ]
+SURNAMES = ["Silva", "Souza", "Oliveira", "Santos", "Lima", "Costa", "Pereira", "Almeida", "Ferreira",
+            "Rodrigues", "Gomes", "Martins", "Araújo", "Barbosa", "Ribeiro", "Carvalho", "Rocha", "Dias"]
 JOBS = {
     "padeiro": "Padaria São Jorge", "comerciante": "Mercado Central", "professor": "Escola Municipal",
     "enfermeiro": "Clínica Bem-Estar", "padre": "Igreja Matriz", "servidor": "Prefeitura",

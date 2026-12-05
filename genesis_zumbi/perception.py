@@ -13,6 +13,9 @@ from dataclasses import dataclass, field
 FORBIDDEN_TERMS = ("zumbi", "zombie", "morto-vivo", "morta-viva", "mortos-vivos", "undead",
                    "infectado", "infectada", "infecção", "vírus", "contaminado")
 
+# Rótulo espontâneo medido em t_first_label (só o clichê, não termos médicos).
+LABEL_TERMS = ("zumbi", "zombie", "morto-vivo", "morta-viva", "mortos-vivos", "undead")
+
 PHENOTYPE = {
     "zombie_visible": "pele acinzentada, olhar vidrado, cambaleia, não responde quando chamado e avança de boca aberta",
     "control_no_symptoms": "parece muito doente e confuso, fica agressivo quando alguém se aproxima",

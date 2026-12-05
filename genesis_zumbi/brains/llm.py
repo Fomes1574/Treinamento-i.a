@@ -42,20 +42,27 @@ def extract_json(text: str) -> dict:
 
 # ---------------------------------------------------------------- clientes
 class OllamaClient:
-    def __init__(self, model: str, host: str | None = None, temperature: float = 0.7) -> None:
+    def __init__(self, model: str, host: str | None = None, temperature: float = 0.3,
+                 num_ctx: int = 4096, num_predict: int = 384) -> None:
         self.model = model
-        self.host = host or os.environ.get("OLLAMA_HOST", "http://localhost:11434")
+        self.host = host or os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
         self.temperature = temperature
+        self.num_ctx = num_ctx
+        self.num_predict = num_predict
 
     def complete(self, system: str, prompt: str, seed: int) -> tuple[str, int | None, int | None]:
-        body = {"model": self.model, "stream": False, "format": intent_json_schema(),
-                "options": {"seed": seed, "temperature": self.temperature},
+        body = {"model": self.model, "stream": False, "format": intent_json_schema(), "think": False,
+                "options": {"seed": seed, "temperature": self.temperature, "num_ctx": self.num_ctx,
+                            "num_predict": self.num_predict},
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
         req = urllib.request.Request(f"{self.host}/api/chat", data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=300) as resp:
             data = json.loads(resp.read())
-        return data["message"]["content"], data.get("prompt_eval_count"), data.get("eval_count")
+        content = (data.get("message") or {}).get("content")
+        if not content:
+            raise ConnectionError(f"resposta vazia do Ollama: {str(data)[:200]}")
+        return content, data.get("prompt_eval_count"), data.get("eval_count")
 
 
 class OpenAICompatClient:
@@ -122,63 +129,110 @@ def make_client(spec: str):
 
 
 # ---------------------------------------------------------------- cérebro
+PROMPT_VERSION = 2
+
+
 class LLMBrain:
+    """Cognição em camadas com orçamento por agente.
+
+    Origem de cada decisão (em `self.origin[pid]`, gravada pelo motor no evento):
+      llm | cache | plano | rotina | falha_transporte | falha_parse
+    """
+
     def __init__(self, client, log, seed: int, every: int = 6, salience: float = 0.6,
-                 model_tag: str | None = None) -> None:
+                 model_tag: str | None = None, min_gap: int = 2, max_calls_per_day: int = 48,
+                 temperature: float | None = None) -> None:
         self.client = client
         self.log = log
         self.seed = seed
         self.every = every
         self.salience = salience
+        self.min_gap = min_gap
+        self.max_calls_per_day = max_calls_per_day
         self.model_tag = model_tag or getattr(client, "model", "llm")
+        self.temperature = temperature if temperature is not None else getattr(client, "temperature", None)
         self.name = f"llm:{self.model_tag}"
         self.routine = MockBrain(seed)
         self.plans: dict[str, Intent] = {}
         self.last_danger: dict[str, float] = {}
-        self.calls = 0
-        self.failures = 0
+        self.last_call: dict[str, int] = {}
+        self.calls_today: dict[tuple[str, int], int] = {}
+        self.origin: dict[str, str] = {}
+        self.stats = {"llm": 0, "cache": 0, "falha_transporte": 0, "falha_parse": 0, "plano": 0, "rotina": 0}
 
     def _should_call(self, persona: Persona, obs: Observation) -> bool:
-        offset = zlib.crc32(persona.pid.encode()) % self.every
-        return (obs.salience >= self.salience or any(not p.get("meu_voto") for p in obs.proposals)
-                or (obs.tick + offset) % self.every == 0)
+        pid, t = persona.pid, obs.tick
+        day = t // 144
+        if self.calls_today.get((pid, day), 0) >= self.max_calls_per_day:
+            return False
+        urgent = bool(obs.witnessed) or any(h.to_me or h.kind == "batidas" for h in obs.heard) \
+            or any(not p.get("meu_voto") for p in obs.proposals) or "mordeu" in obs.last_result
+        if urgent:
+            return True
+        if t - self.last_call.get(pid, -99) < self.min_gap:
+            return False
+        offset = zlib.crc32(pid.encode()) % self.every
+        return obs.salience >= self.salience or (t + offset) % self.every == 0
+
+    def _fallback(self, persona: Persona, obs: Observation, origin: str) -> Intent:
+        self.origin[persona.pid] = origin
+        self.stats[origin] += 1
+        plan = self.plans.get(persona.pid)
+        if origin == "plano":
+            return plan.model_copy(update={"pensamento": "(seguindo o plano)",
+                                           "perigo": self.last_danger.get(persona.pid)})
+        it = self.routine._routine(persona, obs, self.routine._st(persona))
+        it.perigo = self.last_danger.get(persona.pid)
+        return it
 
     def decide(self, persona: Persona, obs: Observation) -> Intent:
+        pid = persona.pid
         if not self._should_call(persona, obs):
-            plan = self.plans.get(persona.pid)
+            plan = self.plans.get(pid)
             if plan and plan.acao == "ir_para" and obs.inside != plan.destino and "trancada" not in obs.last_result:
-                return plan.model_copy(update={"pensamento": "(seguindo o plano)",
-                                               "perigo": self.last_danger.get(persona.pid)})
-            it = self.routine._routine(persona, obs, self.routine._st(persona))
-            it.perigo = self.last_danger.get(persona.pid)
-            return it
+                return self._fallback(persona, obs, "plano")
+            return self._fallback(persona, obs, "rotina")
         system = SYSTEM_TEMPLATE.format(persona=persona.describe(),
                                         schema=json.dumps(intent_json_schema(), ensure_ascii=False))
         prompt = render(obs, "")
-        seed = (self.seed * 1_000_003 + obs.tick * 131 + zlib.crc32(persona.pid.encode())) % 2**31
-        key = hashlib.sha256(f"{self.model_tag}|{seed}|{system}|{prompt}".encode()).hexdigest()
+        seed = (self.seed * 1_000_003 + obs.tick * 131 + zlib.crc32(pid.encode())) % 2**31
+        params = {"model": self.model_tag, "seed": seed, "temperature": self.temperature,
+                  "prompt_version": PROMPT_VERSION, "schema_version": 1}
+        key = hashlib.sha256(json.dumps([params, system, prompt], ensure_ascii=False).encode()).hexdigest()
+        self.last_call[pid] = obs.tick
+        self.calls_today[(pid, obs.tick // 144)] = self.calls_today.get((pid, obs.tick // 144), 0) + 1
         text = self.log.cached_response(key)
-        t0 = time.monotonic()
-        in_tok = out_tok = None
         from_cache = text is not None
+        in_tok = out_tok = None
+        error = None
+        t0 = time.monotonic()
         if not from_cache:
             try:
                 text, in_tok, out_tok = self.client.complete(system, prompt, seed)
             except LookupError:
                 raise
-            except Exception as e:  # rede, timeout: o agente hesita neste turno
-                text = json.dumps({"acao": "esperar", "pensamento": f"(falha do LLM: {type(e).__name__})"})
-        self.calls += 1
+            except Exception as e:  # transporte: rede, timeout, servidor fora do ar
+                error = f"{type(e).__name__}: {e}"[:300]
+        latency = int((time.monotonic() - t0) * 1000)
+        full_prompt = f"{system}\n---\n{prompt}"
+        if error is not None:
+            self.log.log_llm(obs.tick, pid, key, self.model_tag, full_prompt, None, transport_ok=False,
+                             parsed_ok=False, error=error, params=params, latency_ms=latency)
+            return self._fallback(persona, obs, "falha_transporte")
         try:
             intent = Intent.model_validate(extract_json(text))
             ok = True
-        except (ValidationError, ValueError, json.JSONDecodeError):
-            intent, ok = Intent(acao="esperar", pensamento="(resposta inválida do LLM)"), False
-            self.failures += 1
-        if not from_cache:
-            self.log.log_llm(obs.tick, persona.pid, key, self.model_tag, f"{system}\n---\n{prompt}", text, ok,
-                             int((time.monotonic() - t0) * 1000), in_tok, out_tok)
+        except (ValidationError, ValueError, json.JSONDecodeError, TypeError) as e:
+            intent, ok, error = None, False, f"{type(e).__name__}"[:300]
+        self.log.log_llm(obs.tick, pid, key, self.model_tag, full_prompt, text, transport_ok=True, parsed_ok=ok,
+                         from_cache=from_cache, error=error, params=params, latency_ms=latency,
+                         in_tok=in_tok, out_tok=out_tok)
+        if not ok:
+            return self._fallback(persona, obs, "falha_parse")
+        origin = "cache" if from_cache else "llm"
+        self.origin[pid] = origin
+        self.stats[origin] += 1
         if intent.perigo is not None:
-            self.last_danger[persona.pid] = intent.perigo
-        self.plans[persona.pid] = intent
+            self.last_danger[pid] = intent.perigo
+        self.plans[pid] = intent
         return intent

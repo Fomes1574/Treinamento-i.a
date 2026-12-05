@@ -31,11 +31,16 @@ CREATE TABLE IF NOT EXISTS people(
   PRIMARY KEY(run_id, pid));
 CREATE TABLE IF NOT EXISTS llm_calls(
   id INTEGER PRIMARY KEY, run_id TEXT, tick INTEGER, agent TEXT, cache_key TEXT NOT NULL,
-  model TEXT, prompt TEXT, response TEXT, parsed_ok INTEGER, latency_ms INTEGER,
-  input_tokens INTEGER, output_tokens INTEGER);
+  model TEXT, prompt TEXT, response TEXT,
+  transport_ok INTEGER NOT NULL,      -- 0 = rede/timeout: nunca reaproveitado pelo cache
+  parsed_ok INTEGER NOT NULL,         -- JSON válido e conforme o esquema
+  from_cache INTEGER NOT NULL DEFAULT 0,
+  error TEXT, params_json TEXT, latency_ms INTEGER, input_tokens INTEGER, output_tokens INTEGER);
 CREATE INDEX IF NOT EXISTS llm_cache ON llm_calls(cache_key);
+CREATE TABLE IF NOT EXISTS snapshots(
+  run_id TEXT, tick INTEGER, state_json TEXT, PRIMARY KEY(run_id, tick));
 """
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def dumps(obj) -> str:
@@ -48,6 +53,17 @@ class EventLog:
         self.db = sqlite3.connect(self.path)
         self.db.executescript(SCHEMA)
         self.run_id: str | None = None
+
+    def unique_run_id(self, base: str) -> str:
+        """Evita colisão quando o mesmo banco recebe outra execução com a mesma configuração."""
+        taken = {r[0] for r in self.db.execute("SELECT run_id FROM runs WHERE run_id=? OR run_id LIKE ?",
+                                                (base, base + "-r%"))}
+        if base not in taken:
+            return base
+        n = 2
+        while f"{base}-r{n}" in taken:
+            n += 1
+        return f"{base}-r{n}"
 
     def start_run(self, run_id: str, seed: int, condition: str, brain: str, scenario: dict) -> None:
         self.run_id = run_id
@@ -89,13 +105,26 @@ class EventLog:
 
     # cache de LLM -----------------------------------------------------------
     def cached_response(self, cache_key: str) -> str | None:
-        row = self.db.execute("SELECT response FROM llm_calls WHERE cache_key=? AND parsed_ok=1 "
-                              "ORDER BY id LIMIT 1", (cache_key,)).fetchone()
+        """Só respostas que chegaram do modelo (válidas ou não); falhas de transporte nunca."""
+        row = self.db.execute("SELECT response FROM llm_calls WHERE cache_key=? AND transport_ok=1 "
+                              "AND from_cache=0 ORDER BY id LIMIT 1", (cache_key,)).fetchone()
         return row[0] if row else None
 
-    def log_llm(self, tick, agent, cache_key, model, prompt, response, parsed_ok, latency_ms,
-                in_tok=None, out_tok=None) -> None:
-        self.db.execute("INSERT INTO llm_calls(run_id,tick,agent,cache_key,model,prompt,response,parsed_ok,"
-                        "latency_ms,input_tokens,output_tokens) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                        (self.run_id, tick, agent, cache_key, model, prompt, response, int(parsed_ok),
-                         latency_ms, in_tok, out_tok))
+    def log_llm(self, tick, agent, cache_key, model, prompt, response, *, transport_ok: bool,
+                parsed_ok: bool, from_cache: bool = False, error: str | None = None,
+                params: dict | None = None, latency_ms: int | None = None, in_tok=None, out_tok=None) -> None:
+        self.db.execute("INSERT INTO llm_calls(run_id,tick,agent,cache_key,model,prompt,response,transport_ok,"
+                        "parsed_ok,from_cache,error,params_json,latency_ms,input_tokens,output_tokens)"
+                        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (self.run_id, tick, agent, cache_key, model, prompt, response, int(transport_ok),
+                         int(parsed_ok), int(from_cache), error, dumps(params or {}), latency_ms, in_tok, out_tok))
+
+    def save_snapshot(self, tick: int, state: dict) -> None:
+        self.db.execute("INSERT OR REPLACE INTO snapshots VALUES (?,?,?)", (self.run_id, tick, dumps(state)))
+
+    def llm_stats(self) -> dict:
+        row = self.db.execute("SELECT COUNT(*), SUM(transport_ok), SUM(parsed_ok), SUM(from_cache), "
+                              "AVG(CASE WHEN from_cache=0 THEN latency_ms END) FROM llm_calls WHERE run_id=?",
+                              (self.run_id,)).fetchone()
+        return {"chamadas": row[0] or 0, "transporte_ok": row[1] or 0, "json_valido": row[2] or 0,
+                "do_cache": row[3] or 0, "latencia_media_ms": round(row[4]) if row[4] else None}

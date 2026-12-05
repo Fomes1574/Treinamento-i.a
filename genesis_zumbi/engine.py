@@ -7,8 +7,8 @@ from dataclasses import dataclass, field
 from .brains import Brain, Persona
 from .brains.mock import is_warning
 from .config import Scenario
-from .entities import (BUILDS, CLOTHES, DEAD, DESTROYED, FIRST_NAMES, HUMAN, INCUBATING, JOBS, ZOMBIE,
-                       Person)
+from .entities import (BUILDS, CLOTHES, DEAD, DESTROYED, FIRST_NAMES, HUMAN, INCUBATING, JOBS, SURNAMES,
+                       ZOMBIE, Person)
 from .eventlog import EventLog
 from .intent import Intent
 from .perception import PHENOTYPE, Heard, Memory, Observation, Visible, retrieve
@@ -24,6 +24,7 @@ class Proposal:
     procedure: str
     opened: int
     closes: int
+    eligible: list[str] = field(default_factory=list)   # presentes quando a proposta foi aberta
     votes: dict[str, str] = field(default_factory=dict)
     status: str = "aberta"          # aberta | adotada | rejeitada
 
@@ -45,7 +46,8 @@ class Simulation:
         self.cfg = scenario
         self.brain = brain
         self.log = log or EventLog()
-        self.run_id = run_id or f"s{scenario.seed}-{scenario.condition}-{brain.name}"
+        scenario.validate()
+        self.run_id = run_id or self.log.unique_run_id(f"s{scenario.seed}-{scenario.condition}-{brain.name}")
         base = scenario.seed * 1000
         self.rng = {k: random.Random(base + i) for i, k in enumerate(
             ["pop", "order", "infect", "zombie", "engine"])}
@@ -68,7 +70,11 @@ class Simulation:
     def _setup(self) -> None:
         c, r, w = self.cfg, self.rng["pop"], self.world
         self.log.start_run(self.run_id, c.seed, c.condition, self.brain.name, c.to_dict())
-        names = r.sample(FIRST_NAMES, c.n_humans)
+        if c.n_humans <= len(FIRST_NAMES):
+            names = r.sample(FIRST_NAMES, c.n_humans)
+        else:  # populações grandes: nome + sobrenome, sem repetição
+            pool = [f"{f} {s}" for s in SURNAMES for f in FIRST_NAMES]
+            names = r.sample(pool, c.n_humans)
         houses = [b for b in w.buildings.values() if b.kind == "casa"]
         by_name = {b.name: b for b in w.buildings.values()}
         jobs = list(JOBS)
@@ -78,8 +84,9 @@ class Simulation:
             job = r.choice(jobs)
             wp = by_name[JOBS[job]].bid if JOBS[job] else None
             look = f"{r.choice(BUILDS)}, de {r.choice(CLOTHES)}"
-            while look in used_looks:
-                look = f"{r.choice(BUILDS)}, de {r.choice(CLOTHES)}"
+            tries = 0
+            while look in used_looks and tries < 50:
+                look, tries = f"{r.choice(BUILDS)}, de {r.choice(CLOTHES)}", tries + 1
             used_looks.add(look)
             traits = {k: round(r.random(), 2) for k in ("coragem", "cautela", "sociabilidade", "lideranca", "ceticismo")}
             p = Person(pid=f"h{i:02d}", name=name, age=r.randint(8, 85) if job != "estudante" else r.randint(8, 17),
@@ -162,6 +169,7 @@ class Simulation:
         radius = self.cfg.sight_night if night else self.cfg.sight_day
         inside = w.building_of(p.pos)
         visible, labels = [], {}
+        novel = False
         for q in sorted(self.people.values(), key=lambda q: q.pid):
             if q.pid == p.pid or not self.can_see(p, q, radius):
                 continue
@@ -178,6 +186,7 @@ class Simulation:
                                                         "distancia": w.dist(p.pos, q.pos)},
                               status="engine", visible_to=[p.pid])
             if desc and t - self.seen_desc.get((p.pid, q.pid), -99) >= 12:
+                novel = True
                 self.seen_desc[(p.pid, q.pid)] = t
                 self.remember(p.pid, "vi", f"{lab}: {desc}, na {w.place_name(q.pos)}", None, 6)
         self.refs[p.pid] = labels
@@ -210,7 +219,8 @@ class Simulation:
                 elif pr.status == "adotada":
                     rules.append(entry)
         state = ["você tem uma mordida no braço, que arde"] if p.wounded else []
-        salience = 1.0 if (witnessed or heard or any(v.description for v in visible)) else 0.0
+        # saliência = informação NOVA (não repetir chamadas por algo que continua parado na frente)
+        salience = 1.0 if (witnessed or heard or novel) else 0.0
         obs = Observation(
             tick=t, time_text=text, is_night=night, place=w.place_name(p.pos),
             inside=inside.name if inside else None, door_note=door_note, can_lock=can_lock,
@@ -259,11 +269,13 @@ class Simulation:
         labels = self.refs.get(p.pid, {})
         if ref in labels:
             return self.people[labels[ref]]
-        low = ref.lower()
-        for lab, pid in labels.items():
-            if low in lab.lower() or lab.lower() in low:
-                return self.people[pid]
-        return None
+        low = ref.lower().strip()
+        matches = [pid for lab, pid in labels.items() if lab.lower() == low]
+        if not matches:
+            matches = [pid for lab, pid in labels.items() if low in lab.lower() or lab.lower() in low]
+        if len(matches) == 1:
+            return self.people[matches[0]]
+        return None  # inexistente ou ambíguo: o motor não adivinha
 
     def resolve_place(self, name: str | None) -> str | None:
         if not name:
@@ -363,7 +375,7 @@ class Simulation:
         if a in ("atacar", "fugir"):
             tgt = self.resolve_target(p, it.alvo)
             if tgt is None:
-                return False, f"Você não vê '{it.alvo}' por perto.", {}, []
+                return False, f"Você não vê '{it.alvo}' por perto (ou há mais de uma pessoa com essa descrição).", {}, []
             if a == "fugir":
                 nxt = w.step_away(p.pos, tgt.pos)
                 if nxt == p.pos:
@@ -395,7 +407,8 @@ class Simulation:
                 return False, "A proposta precisa de um texto.", {}, []
             proc = it.procedimento or "maioria"
             prid = f"p{len(self.proposals) + 1:03d}"
-            pr = Proposal(prid, here.bid, p.pid, it.texto, proc, t, t + self.cfg.proposal_duration)
+            pr = Proposal(prid, here.bid, p.pid, it.texto, proc, t, t + self.cfg.proposal_duration,
+                          eligible=sorted([p.pid] + others))
             pr.votes[p.pid] = "sim"
             if proc == "decreto":
                 pr.status = "adotada"
@@ -415,6 +428,8 @@ class Simulation:
                 return False, "Essa votação já terminou.", {}, []
             if p.pid in pr.votes:
                 return False, "Você já votou nessa proposta.", {}, []
+            if p.pid not in pr.eligible:
+                return False, "Você não estava aqui quando a proposta foi aberta; não pode votar nela.", {}, []
             if not it.voto:
                 return False, "Faltou o voto.", {}, []
             pr.votes[p.pid] = it.voto
@@ -467,11 +482,11 @@ class Simulation:
             opts = [(z.pos[0] + dx, z.pos[1] + dy) for dx, dy in DIR_VEC.values()]
             opts = [o for o in opts if w.passable(o)]
             if opts:
-                z.pos = opts[rz.randrange(len(opts))]
+                self._zmove(z, opts[rz.randrange(len(opts))], "vagando")
             return
         step = w.next_step(z.pos, goal)
         if step is not None:
-            z.pos = step
+            self._zmove(z, step, "perseguindo" if visible else "seguindo_som")
             return
         b = w.building_of(goal)
         if b is not None and b.door_closed():
@@ -492,7 +507,13 @@ class Simulation:
             else:
                 nxt = w.next_step(z.pos, b.outside_door())
                 if nxt:
-                    z.pos = nxt
+                    self._zmove(z, nxt, "indo_a_porta")
+
+    def _zmove(self, z: Person, pos: tuple[int, int], why: str) -> None:
+        if pos == z.pos:
+            return
+        z.pos = pos
+        self.log.emit(self.tick, z.pid, "mover_atacante", {"pos": list(pos), "motivo": why}, status="engine")
 
     # ------------------------------------------------------------ progressão
     def progress(self) -> None:
@@ -517,14 +538,16 @@ class Simulation:
                 continue
             yes = sum(v == "sim" for v in pr.votes.values())
             no = sum(v == "nao" for v in pr.votes.values())
+            quorum = len(pr.votes) * 2 > len(pr.eligible)       # mais da metade dos elegíveis votou
             if pr.procedure == "unanimidade":
-                ok = no == 0 and yes >= 2
+                ok = yes == len(pr.eligible) and yes >= 2
             else:
-                ok = yes > no
+                ok = quorum and yes > no
             pr.status = "adotada" if ok else "rejeitada"
             inside = [q.pid for q in self.occupants(pr.building)]
             self.log.emit(t, None, "votacao_encerrada", {"proposta": pr.pid, "resultado": pr.status,
-                                                         "sim": yes, "nao": no, "votos": pr.votes},
+                                                         "sim": yes, "nao": no, "votos": pr.votes,
+                                                         "elegiveis": pr.eligible, "quorum": quorum},
                           status="engine", visible_to=inside)
 
     # -------------------------------------------------------------------- tick
@@ -541,13 +564,16 @@ class Simulation:
             intent = self.brain.decide(self.persona(p), obs[pid])
             ok, result, payload, seen = self.apply(p, intent)
             p.last_result = result
-            payload = {"intencao": intent.model_dump(exclude_none=True), **payload}
+            origin = getattr(self.brain, "origin", {}).get(pid, "regras")
+            payload = {"intencao": intent.model_dump(exclude_none=True), "origem": origin, **payload}
             self.log.emit(t, pid, intent.acao, payload, status="accepted" if ok else "rejected",
                           reason=None if ok else result, visible_to=seen)
             if intent.acao not in ("esperar", "mover", "ir_para") or not ok:
                 mem = self.memories[pid]
                 if not mem or mem[-1].text != result:
                     self.remember(pid, "fiz", result, None, 4 if ok else 2)
+            if intent.perigo is not None:
+                p.danger = intent.perigo
             if intent.perigo is not None and abs(intent.perigo - self.danger_logged.get(pid, 0.0)) >= 0.1:
                 self.danger_logged[pid] = intent.perigo
                 self.log.emit(t, pid, "crenca", {"perigo": intent.perigo}, status="engine", visible_to=[pid])
@@ -558,6 +584,8 @@ class Simulation:
                 self.zombie_act(z)
         self.progress()
         self.close_proposals()
+        if self.cfg.snapshot_every and t % self.cfg.snapshot_every == 0:
+            self.log.save_snapshot(t, self.snapshot())
         self.log.commit()
         self.tick += 1
 
@@ -568,6 +596,25 @@ class Simulation:
                 break
         self.log.emit(self.tick, None, "fim", self.census(), status="engine")
         self.log.commit()
+
+    def snapshot(self, observer_view: bool = True) -> dict:
+        """Estado para a interface (modo observador: visão global, NUNCA vai para prompts)."""
+        w = self.world
+        return {
+            "versao": 1, "run_id": self.run_id, "tick": self.tick,
+            "relogio": self.time_text(self.tick)[0], "condicao": self.cfg.condition,
+            "pessoas": [{"id": p.pid, "nome": p.name, "pos": list(p.pos), "estado": p.status,
+                         "ferido": p.wounded, "perigo": p.danger if not p.is_outsider else None,
+                         "forasteiro": p.is_outsider}
+                        for p in sorted(self.people.values(), key=lambda q: q.pid)],
+            "portas": [{"predio": b.bid, "trancada": b.locked, "barricadas": b.barricades,
+                        "arrombada": b.broken, "hp": b.door_hp} for b in w.buildings.values()],
+            "propostas": [{"id": pr.pid, "predio": pr.building, "autor": pr.author, "texto": pr.text,
+                           "procedimento": pr.procedure, "status": pr.status, "votos": dict(pr.votes),
+                           "elegiveis": pr.eligible} for pr in self.proposals.values()],
+            "censo": self.census(),
+            "rng": {k: repr(v.getstate()[1][:2]) for k, v in self.rng.items()} if observer_view else None,
+        }
 
     def census(self) -> dict:
         locals_ = [p for p in self.people.values() if not p.is_outsider]

@@ -5,7 +5,7 @@ import statistics
 from collections import Counter
 
 from .eventlog import EventLog
-from .perception import FORBIDDEN_TERMS
+from .perception import LABEL_TERMS
 
 PRECAUTIONS = {"trancar_porta", "barricar", "fugir"}
 
@@ -41,7 +41,7 @@ def milestones(log: EventLog) -> dict[str, dict[str, int | None]]:
                 for w in e["visible_to"]:
                     first(w, "t_notice", t)
             text = (pay.get("texto") or "").lower()
-            if any(term in text for term in FORBIDDEN_TERMS):
+            if any(term in text for term in LABEL_TERMS):
                 first(a, "t_first_label", t)
         elif typ == "crenca" and pay["perigo"] >= 0.6:
             first(a, "t_belief", t)
@@ -52,7 +52,7 @@ def milestones(log: EventLog) -> dict[str, dict[str, int | None]]:
             first(a, "t_precaution", t)
         if typ in ("falar", "gritar", "esperar") or e["status"] in ("accepted", "rejected"):
             thought = ((pay.get("intencao") or {}).get("pensamento") or "").lower()
-            if thought and any(term in thought for term in FORBIDDEN_TERMS):
+            if thought and any(term in thought for term in LABEL_TERMS):
                 first(a, "t_first_label", t)
     return m
 
@@ -70,6 +70,9 @@ def summarize(log: EventLog) -> dict:
     out["propostas"] = len(log.events("propor_regra"))
     rejected = Counter(e["type"] for e in log.events() if e["status"] == "rejected")
     out["rejeitadas"] = dict(rejected)
+    out["origem_decisoes"] = dict(Counter(e["payload"].get("origem", "?") for e in log.events()
+                                          if e["status"] in ("accepted", "rejected")))
+    out["llm"] = log.llm_stats()
     return out
 
 
@@ -94,6 +97,7 @@ def institutions(log: EventLog) -> list[dict]:
             props[e["payload"]["proposta"]]["votos"][names[e["actor"]]] = e["payload"]["voto"]
     for e in log.events("votacao_encerrada"):
         props[e["payload"]["proposta"]]["resultado"] = e["payload"]["resultado"]
+        props[e["payload"]["proposta"]]["elegiveis"] = len(e["payload"].get("elegiveis", []))
     return list(props.values())
 
 
@@ -143,5 +147,8 @@ def report_markdown(log: EventLog) -> str:
         lines.append(f"- {tick_to_clock(t)}: {a} → {b}")
     if len(edges) > 15:
         lines.append(f"- … mais {len(edges) - 15}")
-    lines += ["", f"Ações rejeitadas pelo motor: {s['rejeitadas']}"]
+    lines += ["", f"Ações rejeitadas pelo motor: {s['rejeitadas']}",
+              f"Origem das decisões: {s['origem_decisoes']}"]
+    if s["llm"]["chamadas"]:
+        lines.append(f"Chamadas ao LLM: {s['llm']}")
     return "\n".join(lines)
