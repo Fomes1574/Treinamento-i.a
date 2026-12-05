@@ -1,7 +1,7 @@
 # Próximo passo do Projeto Genesis: rodar o experimento do zumbi com IA de linguagem de verdade
 
 > Documento de passagem de bastão, escrito para ser lido por outra IA (ChatGPT, Claude, etc.) ou por uma pessoa
-> que vai continuar o trabalho. Data: 5 de dezembro de 2026. Branch: `ccr-79d9a420-n1tpqo`.
+> que vai continuar o trabalho. Data: 5 de dezembro de 2026. Branch: **`main`** (sempre; veja [`docs/GUIA_COLABORACAO_GPT.md`](docs/GUIA_COLABORACAO_GPT.md)).
 
 ## 1. Contexto em 30 segundos
 
@@ -20,7 +20,9 @@
 |---|---|
 | Motor, percepção sem vazamento, registro de eventos, métricas e relatório | Pronto |
 | Cérebro por regras (`mock`) e experimento com 10 sementes × 2 condições | Pronto. Resultado em [`resultados/experimento_mock_10sementes.md`](resultados/experimento_mock_10sementes.md) |
-| 16 testes de invariantes (`python -m pytest -q`) | Passando |
+| 49 testes (`python -m pytest -q`): invariantes, correções, contrato/servidor, estresse até 300 habitantes e visual | Passando |
+| Studio: Observatório real sobre a arte do Blender, fichas, leis, resultados e modo ao vivo (`python -m genesis_zumbi.serve`) | Pronto |
+| Correções do motor apontadas na pesquisa de IA local (run_id, cache, saliência, movimentos) | Prontas |
 | Cérebro com IA de linguagem (`brains/llm.py`: Ollama, servidor compatível com OpenAI, Claude, replay) | Código pronto, **testado só com um cliente falso**. Nunca rodou com um modelo real. |
 
 **Limitação principal hoje:** com o cérebro `mock`, as leis saem de uma lista fixa de modelos de frase. Para que os
@@ -31,15 +33,15 @@ habitantes escrevam leis, avisos e falas próprios, é preciso o cérebro com LL
 ### Passo 3.1: preparar o ambiente (no computador do usuário)
 
 ```bash
-git clone <repositório> && cd Treinamento-i.a && git checkout ccr-79d9a420-n1tpqo
+git clone <repositório> && cd Treinamento-i.a && git checkout main && git pull
 pip install pydantic pytest
-python -m pytest -q                      # deve mostrar 16 passed
+python -m pytest -q                      # deve mostrar 49 passed (o visual é pulado sem Node)
 ```
 
 Opção A (grátis e local): instalar o Ollama (https://ollama.com) e baixar um modelo pequeno.
 
 ```bash
-ollama pull qwen3:8b       # alternativas: gemma3, llama3.x; com GPU fraca use um modelo de 3–4B
+ollama pull qwen3.5:4b     # primeira opção para a RTX 5060 8 GB; depois qwen3:8b para comparar
 ```
 
 Opção B (nuvem): `pip install anthropic` e definir `ANTHROPIC_API_KEY` **só como variável de ambiente**.
@@ -48,7 +50,7 @@ Nunca coloque a chave no repositório nem no chat.
 ### Passo 3.2: primeira execução curta (smoke test)
 
 ```bash
-python -m genesis_zumbi.run --brain ollama:qwen3:8b --humans 8 --ticks 36 \
+python -m genesis_zumbi.run --brain ollama:qwen3.5:4b --humans 8 --ticks 36 \
   --db saida/teste_llm.sqlite --report saida/teste_llm.md
 ```
 
@@ -75,7 +77,7 @@ O que verificar:
 
 ```bash
 for c in zombie_visible control_no_symptoms; do
-  python -m genesis_zumbi.run --brain ollama:qwen3:8b --humans 12 --ticks 144 --seed 1000 \
+  python -m genesis_zumbi.run --brain ollama:qwen3.5:4b --humans 12 --ticks 144 --seed 1000 \
     --condition $c --db saida/llm_s1000_$c.sqlite --report resultados/llm_s1000_$c.md
 done
 ```
@@ -83,7 +85,7 @@ done
 São 12 habitantes por 1 dia simulado. Depois, se o tempo permitir, rode o protocolo completo com 10 sementes:
 
 ```bash
-python -m genesis_zumbi.experimento --brain ollama:qwen3:8b --seeds 10 --humans 12 --ticks 144 \
+python -m genesis_zumbi.experimento --brain ollama:qwen3.5:4b --seeds 10 --humans 12 --ticks 144 \
   --dbdir saida/llm --out resultados/experimento_llm_10sementes.md
 ```
 
@@ -102,9 +104,18 @@ Compare com o resultado do `mock` e responda por escrito em `resultados/analise_
 
 Faça commit dos arquivos `.md` de resultados. Os `.sqlite` ficam fora (estão no `.gitignore`).
 
+### Passo 3.5: assistir no Studio
+
+```bash
+python -m genesis_zumbi.serve      # http://127.0.0.1:8765/ → Observatório → Motor local → cérebro "Ollama"
+```
+
+Para gravar uma execução com LLM como replay embutido, adapte `genesis_zumbi/export.py` para usar o
+`LLMBrain` (hoje ele usa o mock) ou rode pelo servidor e salve a resposta.
+
 ## 4. Critérios de pronto
 
-- [ ] 16 testes continuam passando.
+- [ ] Os 49 testes continuam passando.
 - [ ] Pelo menos 1 execução completa com LLM real nas duas condições, com relatório em `resultados/`.
 - [ ] JSON válido em 95% ou mais das chamadas.
 - [ ] Nenhum vazamento de "zumbi" ou de estado oculto nos prompts, conferido em amostra.

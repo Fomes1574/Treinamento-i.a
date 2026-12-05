@@ -52,4 +52,4 @@ Não executar benchmarks como se já houvesse resultados medidos. Registrar vers
 
 ## Diretriz de continuidade
 
-Pesquisas e documentação devem ser publicadas na main. Preservar o trabalho original de Claude na branch `ccr-79d9a420-n1tpqo` até integração consciente. A interface não autoriza substituir o motor ou inventar resultados: o motor é autoridade sobre os fatos. A lógica de módulos, autonomia, memória individual, ações validadas e treinamento separado segue [PLANO.md](../PLANO.md).
+Todo o trabalho (pesquisa, motor, interface e arte) fica na `main`; veja `docs/GUIA_COLABORACAO_GPT.md`. A interface não autoriza substituir o motor ou inventar resultados: o motor é autoridade sobre os fatos. A lógica de módulos, autonomia, memória individual, ações validadas e treinamento separado segue [PLANO.md](../PLANO.md).

@@ -2,7 +2,7 @@
 
 ## Decisão
 
-A interface e a lógica modular do primeiro protótipo foram aprovadas pelo usuário, com pedido de melhora visual. V0.2 preserva o fluxo e o torna um protótipo local mais próximo de um simulador. Não mesclar ou reescrever automaticamente o código do Claude. Main contém a pesquisa, hardware e esta interface; branch Claude contém o motor Python.
+A interface e a lógica modular do primeiro protótipo foram aprovadas pelo usuário. Na v0.3 o motor, a interface, a arte e a pesquisa estão todos na `main` (veja `docs/GUIA_COLABORACAO_GPT.md`). O Observatório consome o contrato `genesis-replay` v1 (`genesis_zumbi/export.py`) e o servidor local `genesis_zumbi/serve.py`.
 
 ## Camadas
 
@@ -15,7 +15,9 @@ A interface e a lógica modular do primeiro protótipo foram aprovadas pelo usu�
 - **Storage/Evaluation**: SQLite, histórico append-only, métricas, snapshots e replay. Evitar logs sensíveis.
 - **Arte**: Blender para modelos e render; Godot ou viewport local para visualização. Assets não são fatos do mundo.
 
-## Contratos de integração propostos (não implementados)
+## Contratos de integração
+
+Implementados: `Engine -> frame/eventos -> Studio` (genesis-replay v1, `export.py`), orquestrador HTTP loopback mínimo (`serve.py`: nova, passo, estado) e `Observation -> Brain.decide() -> Intent -> apply()`. Os demais ainda são propostas.
 
 ```text
 ScenarioSpec -> Orchestrator -> Engine.step()
@@ -31,9 +33,9 @@ A comunicação local pode ser IPC ou HTTP exclusivamente loopback. Validar sche
 
 ## Prioridades
 
-1. Auditar o motor existente, resolver colisão de run_id e problemas de cache/replay, falsos sucessos de transporte, saliência excessiva e registro incompleto de movimentos.
-2. Preservar e executar os testes existentes. Testar contrato de snapshot e eventos.
-3. Conectar o observatório ao motor mock sem alterar regras do cenário. Implementar pausa/step/stop e seleção pelo id real.
+1. ~~Auditar o motor: run_id, cache/replay, transporte, saliência, movimentos~~ (feito).
+2. ~~Testes de contrato de snapshot e eventos~~ (feito; também estresse e visual).
+3. ~~Conectar o Observatório ao motor mock, com pausa/passo e seleção pelo id real~~ (feito; também modo ao vivo).
 4. Validar Ollama com um modelo 4B quantizado, um pedido concorrente, 5–10 agentes e logs de latência/memória; seguir perfil 8GB VRAM/16GB RAM.
 5. Separar treino real da execução social; começar por um ambiente de navegação simples e avaliação independente.
 6. Expandir memória, necessidades, recursos, economia, instituições e voz. Não prometer resultados emergentes antes dos testes.
@@ -51,4 +53,4 @@ A comunicação local pode ser IPC ou HTTP exclusivamente loopback. Validar sche
 
 ## Estado de validação
 
-O frontend é estático, sem dependências externas; o script Blender é fornecido para execução local e ainda não foi renderizado neste ambiente. A ligação ao motor e o treino real não fazem parte da v0.2.
+v0.3 (5/12/2026): o frontend continua estático e sem dependências externas. `blender/cidade_motor.py` foi renderizado com Blender 5.3 (Cycles) e a calibração foi conferida sobre as portas. O Observatório está ligado ao motor por replays e pelo modo ao vivo. Há 49 testes passando (pytest), incluindo 44 verificações visuais no Chromium. O motor com 300 habitantes leva cerca de 0,12 s por turno no mock. Ainda faltam: o LLM real (depende da RTX 5060) e o treino real.

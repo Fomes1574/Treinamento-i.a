@@ -1,29 +1,41 @@
-# Genesis Studio v0.2 — protótipo visual
+# Genesis Studio v0.3
 
-Interface revisada com direção de arte de simulador de universos: iluminação conceitual, maquete isométrica procedural, navegação persistente, painel de inspeção, controles de tempo e oito telas funcionais de demonstração.
+Interface local do Projeto Genesis. Os dados vêm do motor (`genesis_zumbi`) e a arte vem do Blender, gerada a partir
+do mesmo mapa. Não usa CDN, credenciais nem API externa.
 
-## Executar localmente
+## Executar
 
-Abra `studio/index.html` no navegador. Não exige Node, CDN, servidor, credencial, API paga ou instalação. Também pode usar `python -m http.server 8000` na raiz do repositório e abrir http://localhost:8000/studio/. As configurações são guardadas no navegador quando o armazenamento está disponível; exportação JSON funciona independentemente dele.
+- **Só assistir:** abra `studio/index.html`. O Observatório carrega dois replays reais embutidos
+  (`data/demo_zumbi_visivel.js` e `data/demo_controle.js`, semente 1002).
+- **Com o motor ao vivo:** na raiz, rode `python -m genesis_zumbi.serve` e abra http://127.0.0.1:8765/. No
+  Observatório, em "Motor local", escolha semente, população (até 300), condição e cérebro (mock ou Ollama) e
+  clique em "Nova simulação no motor". O servidor só escuta em 127.0.0.1.
 
-### Blender: autoria visual
+## Páginas
 
-`studio/blender/cidade.py` é um script de autoria para Blender 4.x: gera 12 edifícios, estradas, vegetação, habitantes conceituais, câmera ortográfica, materiais, iluminação e render. Execute no computador com Blender instalado:
+| Página | Fonte dos dados |
+|---|---|
+| Visão geral, Simulações, Treinamento, Modelos, Arquitetura | Configuração local (rascunhos exportáveis em JSON) |
+| **Observatório** | Replay ou motor ao vivo: cidade do Blender com camada calibrada (habitantes na rua, ocupantes por prédio, estado das portas, falas, rastro do selecionado), censo no tempo, linha do tempo filtrável e inspetor de habitante ou prédio |
+| **Agentes** | Ficha real: traços, local, perigo percebido, última ação e pensamento, marcos, leis, lembranças e ações |
+| **Resultados** | Comparação entre execuções, estudo de 10 sementes, tabela de leis com autor, votos e resultado, e espaço do benchmark LLM |
 
-```powershell
-blender --background --python studio/blender/cidade.py
+Controles: reproduzir/pausar (espaço), ←/→ um turno (Shift = 3 horas), linha do tempo, velocidades de 1× a 12×,
+roda do mouse para zoom, arrastar para mover, luz automática/dia/noite e clique nos eventos para ir ao momento.
+
+## Arte (Blender)
+
+`blender/cidade_motor.py` importa `genesis_zumbi.world` e constrói os 12 prédios, ruas e portas nas posições do
+motor. Renderiza dia e noite (WEBP com fundo transparente) e grava `assets/cidade_motor.json/.js` com a projeção
+grade → pixel. Se o mapa do motor mudar, rode o script de novo:
+
+```bash
+blender --background --python studio/blender/cidade_motor.py      # Blender 4.2+ (ou o módulo bpy)
 ```
 
-Se Blender não estiver no PATH, use o executável instalado. O script salva `studio/assets/cidade.blend` e `studio/assets/cidade.png`. No Observatório, selecione "Arte Blender" para ver o PNG depois de gerado. O mapa interativo usa uma maquete procedural Canvas independente (não é render do Blender). Blender não é requisito de runtime. O script não foi executado aqui, pois Blender não está instalado e o download não estava acessível; requer validação local. Não há arquivo .blend pré-gerado neste commit.
+O script antigo `blender/cidade.py` (maquete conceitual) ficou como referência e não é usado pelo Observatório.
 
-## Funcionalidades do protótipo
+## Testes
 
-Visão geral, configuração dos seis cenários, observatório com seleção e zoom, relógio com pausa e timeline, inspeção de seis fichas fictícias, catálogo local de modelos, configuração de treinamento, exportação de rascunhos JSON, comparação de resultados mock relatados pelo Claude e arquitetura.
-
-Nenhum treino real, inferência, ataque, contágio, lei ou movimento do motor está conectado. As posições e fichas são exemplos visuais; não inferir autonomia a partir deles. O mapa é conceitual, não uma reprodução fiel da geometria do motor Claude. A aba de resultados diferencia dados relatados de dados inexistentes. A interface não chama API externa nem tenta instalar software.
-
-## Contrato para Claude
-
-Preservar o motor em sua branch original `ccr-79d9a420-n1tpqo`. Integrar conscientemente só após revisar as divergências de main e testes; não substituir o motor pelo frontend. Usar `docs/HARDWARE_REFERENCIA.md` e `reports/PESQUISA_IA_LOCAL_CUSTO_ZERO.md` como referência. Ver `studio/ARQUITETURA.md` para o contrato de integração.
-
-A escolha de HTML/CSS/JS é para prototipagem e avaliação visual; não fixa o framework desktop definitivo. Pode migrar para WebView local, PySide6 ou outro frontend, desde que preserve as fronteiras do motor e o custo zero. Godot poderá consumir as mesmas snapshots. Blender é ferramenta de autoria, não motor de simulação.
+`node tests/visual/teste_visual.js` abre todas as páginas no Chromium e testa controles, seleção, filtros, troca de
+execução, layout de celular e o modo servidor. São 44 verificações, com capturas em `tests/visual/saida/`.
