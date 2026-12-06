@@ -30,6 +30,10 @@
 **Limitação principal hoje:** com o cérebro `mock`, as leis saem de uma lista fixa de modelos de frase. Para que os
 habitantes escrevam leis, avisos e falas próprios, é preciso o cérebro com LLM. Esse é o próximo passo.
 
+> **Prioridade atual (6/12/2026): fidelidade à personalidade.** A primeira execução real mostrou a IA
+> defendendo a ordem mesmo passando fome. Antes de novas rodadas da sociedade, siga
+> [`docs/PLANO_FIDELIDADE.md`](docs/PLANO_FIDELIDADE.md) e comece pela bancada (`python -m genesis.bancada`).
+
 ## 3. O próximo passo
 
 ### Passo 3.1: preparar o ambiente (no computador do usuário)
