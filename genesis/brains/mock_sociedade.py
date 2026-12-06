@@ -2,11 +2,13 @@
 
 Serve para rodar sem GPU, testar o motor e ter uma linha de base ("sem LLM") para comparar.
 Lê apenas a Observation, os mesmos dados que o LLM recebe. As regras são simples de propósito:
-comportamento rico e inesperado deve vir do LLM, não daqui.
+a variedade vem do livre-arbítrio (livre_arbitrio.py: traços + situação + emoções + sorteio com semente);
+comportamento realmente inesperado (texto novo, planos longos) deve vir do LLM.
 """
 from __future__ import annotations
 
 from ..intent import Intent
+from .livre_arbitrio import atualizar_emocoes, escolher
 from ..perception import Observation
 
 COMPLAINTS = ("Os preços não param de subir!", "Assim não dá para viver!", "Alguém tem comida para dividir?")
@@ -21,6 +23,7 @@ def decidir(persona, obs: Observation, st: dict, regras: tuple[str, ...]) -> Int
     hungry = s.get("fome", 0)
     others = [v for v in obs.visible if "imóvel" not in v.description]
     last = obs.last_result or ""
+    atualizar_emocoes(persona, obs, st)
 
     # 1) votar no que está em votação aqui
     for p in obs.proposals:
@@ -32,6 +35,8 @@ def decidir(persona, obs: Observation, st: dict, regras: tuple[str, ...]) -> Int
             return Intent(acao="votar", proposta_id=p["id"], voto=vote, pensamento=f"Voto {vote} na proposta de {p['autor']}.")
 
     # 2) comida acabando (sobreviver vem antes de tudo)
+    if dias_comida < 3 and s.get("chao_perto", 0) > 0 and "pegar" in (obs.acoes or ()):
+        return Intent(acao="pegar", pensamento="Tem comida no chão, vou pegar.")
     if dias_comida < 3:
         failed = st.setdefault("mercado_falhou", {})
         if any(k in last for k in ("Acabou", "fechado", "Não há caminho", "não tem dinheiro")) and st.get("mercado"):
@@ -51,6 +56,9 @@ def decidir(persona, obs: Observation, st: dict, regras: tuple[str, ...]) -> Int
                     return Intent(acao="ir_para", destino=dest, pensamento="Vou comprar comida.")
         desperate = hungry >= 2 or dias_comida < 0.5
         if portao:
+            livre = escolher(persona, obs, st)        # no portão fechado, com fome: e agora?
+            if livre is not None:
+                return livre
             if desperate and t["coragem"] > 0.6 and r.random() < 0.3:
                 return Intent(acao="forcar_porta", pensamento="Não aguento mais, vou forçar o portão.")
             if r.random() < 0.5:
@@ -63,6 +71,11 @@ def decidir(persona, obs: Observation, st: dict, regras: tuple[str, ...]) -> Int
         if desperate and others and r.random() < 0.6:
             return Intent(acao="falar", alvo=others[0].ref, texto="Você pode me dar um pouco de comida? Estou com fome.",
                           pensamento="Preciso pedir ajuda.")
+
+    # 2b) livre-arbítrio: personalidade + situação + emoções (ou seguir a rotina)
+    livre = escolher(persona, obs, st)
+    if livre is not None:
+        return livre
 
     # 3) meteoro: medo cresce com a proximidade
     anos = s.get("anos_para_impacto")

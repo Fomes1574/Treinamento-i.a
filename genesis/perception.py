@@ -76,6 +76,7 @@ class Observation:
     projects: list[dict] = field(default_factory=list)     # projetos coletivos neste lugar
     status: dict = field(default_factory=dict)             # números do próprio habitante (comida, dinheiro...)
     markets: list[str] = field(default_factory=list)       # lugares onde se compra comida
+    surroundings: list[str] = field(default_factory=list)  # muro, buracos, coisas no chão, esconderijo, vigias
 
     def all_strings(self) -> list[str]:
         out = [self.time_text, self.place, self.inside or "", self.door_note or "", self.last_result]
@@ -84,6 +85,7 @@ class Observation:
         out += [p["texto"] for p in self.proposals] + [r["texto"] for r in self.rules]
         out += [m.text for m in self.memories]
         out += self.news + self.world_facts + [self.market or ""] + [p["nome"] for p in self.projects]
+        out += self.surroundings
         return out
 
 
@@ -106,6 +108,8 @@ def render(obs: Observation, persona: str) -> str:
         lines.append("Seu estado: " + "; ".join(obs.self_state) + ".")
     if obs.market:
         lines.append(obs.market)
+    if obs.surroundings:
+        lines.append("Ao redor: " + " ".join(obs.surroundings))
     if obs.last_result:
         lines.append(f"Resultado da sua última ação: {obs.last_result}")
     lines.append("Você vê: " + ("; ".join(

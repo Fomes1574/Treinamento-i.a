@@ -20,10 +20,11 @@
 |---|---|
 | Motor, percepção sem vazamento, registro de eventos, métricas e relatório | Pronto |
 | Cérebro por regras (`mock`) e experimento com 10 sementes × 2 condições | Pronto. Resultado em [`resultados/experimento_mock_10sementes.md`](resultados/experimento_mock_10sementes.md) |
-| 92 testes (`python -m pytest -q`): invariantes, cenários, correções, contrato/servidor, estresse até 300 habitantes e visual | Passando |
+| 103 testes (`python -m pytest -q`): invariantes, cenários, correções, contrato/servidor, estresse até 300 habitantes e visual | Passando |
 | Studio: Observatório real sobre a arte do Blender, fichas, leis, resultados e modo ao vivo (`python -m genesis.serve`) | Pronto |
 | Correções do motor apontadas na pesquisa de IA local (run_id, cache, saliência, movimentos) | Prontas |
 | **Cenários plugáveis** (`genesis/cenarios/`): surto, sociedade, escassez, meteoro, inflação, muro, mais cenários em JSON (`cenarios/`). Executor em lote (`genesis.lote`). Studio escolhe cenário, variante e parâmetros | Pronto. Veja [`docs/CENARIOS.md`](docs/CENARIOS.md) |
+| **Física genérica** (`genesis/cenarios/fisica.py`): muro com resistência, altura e buracos; arremessar por cima; chão; esconderijos; vigias. **Árbitro** (`genesis/arbitro.py`): ação livre em texto vira peça física (regras ou LLM). **Livre-arbítrio do mock** (`genesis/brains/livre_arbitrio.py`): traços + situação + emoções com contágio + sorteio com semente | Pronto. Veja "Física genérica" e "Livre-arbítrio" em `docs/CENARIOS.md` |
 | Cérebro com IA de linguagem (`brains/llm.py`: Ollama, servidor compatível com OpenAI, Claude, replay) | Código pronto, **testado só com um cliente falso**. Nunca rodou com um modelo real. |
 
 **Limitação principal hoje:** com o cérebro `mock`, as leis saem de uma lista fixa de modelos de frase. Para que os
@@ -36,7 +37,7 @@ habitantes escrevam leis, avisos e falas próprios, é preciso o cérebro com LL
 ```bash
 git clone <repositório> && cd Treinamento-i.a && git checkout main && git pull
 pip install pydantic pytest
-python -m pytest -q                      # deve mostrar 92 passed (o visual é pulado sem Node)
+python -m pytest -q                      # deve mostrar 103 passed (o visual é pulado sem Node)
 ```
 
 Opção A (grátis e local): instalar o Ollama (https://ollama.com) e baixar um modelo pequeno.
@@ -53,6 +54,9 @@ Nunca coloque a chave no repositório nem no chat.
 ```bash
 python -m genesis.run --brain ollama:qwen3.5:4b --humans 8 --ticks 36 \
   --db saida/teste_llm.sqlite --report saida/teste_llm.md
+# cenário de sociedade com LLM e árbitro LLM (ação livre vira física):
+python -m genesis.run --cenario muro --variante fechados --brain ollama:qwen3.5:4b --arbitro llm \
+  --humans 12 --ticks 120 --db saida/muro_llm.sqlite --report saida/muro_llm.md
 ```
 
 O que verificar:
@@ -116,7 +120,7 @@ Para gravar uma execução com LLM como replay embutido, adapte `genesis/export.
 
 ## 4. Critérios de pronto
 
-- [ ] Os 92 testes continuam passando.
+- [ ] Os 103 testes continuam passando.
 - [ ] Pelo menos 1 execução completa com LLM real nas duas condições, com relatório em `resultados/`.
 - [ ] JSON válido em 95% ou mais das chamadas.
 - [ ] Nenhum vazamento de "zumbi" ou de estado oculto nos prompts, conferido em amostra.
@@ -144,8 +148,9 @@ Para gravar uma execução com LLM como replay embutido, adapte `genesis/export.
 ## 7. Depois deste passo (roteiro curto)
 
 1. Comida, sono e família, para criar dilemas reais dentro dos abrigos.
-2. Ação livre (`outro`) resolvida por um "mestre do jogo" LLM com efeitos limitados pelo motor, no padrão Concordia.
-   Quem testemunha cada ação continua sendo decidido pela geometria.
+2. ~~Ação livre resolvida por um árbitro~~ (feito: `--arbitro llm`). Próximo: medir com que frequência o LLM
+   escolhe ações livres e quantas viram peça física; acrescentar peças novas (túnel, fogo, barricada de rua) se
+   os agentes pedirem muito algo que hoje não tem física.
 3. Fazer as leis valerem só por meio de agentes que vigiam e punem, nunca por mágica do motor.
 4. Visualização 2D (Godot) lendo o registro de eventos para assistir e gravar vídeos.
 5. Escalar de 12 para 50 e depois 100+ habitantes, com cognição em camadas.

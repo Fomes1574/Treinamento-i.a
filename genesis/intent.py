@@ -10,6 +10,8 @@ Action = Literal[
     "atacar", "fugir", "propor_regra", "votar", "esperar",
     # sociedade
     "trabalhar", "comprar", "vender", "dar", "roubar", "forcar_porta", "projeto", "acao_livre",
+    # peças físicas genéricas (muros, chão, esconderijos, vigia)
+    "danificar", "reforcar", "consertar", "arremessar", "pegar", "esconder", "vigiar",
 ]
 
 ACTION_HELP = {
@@ -32,7 +34,15 @@ ACTION_HELP = {
     "roubar": "roubar (alvo, item; sem alvo, rouba do mercado onde está)",
     "forcar_porta": "forcar_porta (forçar uma porta ou portão fechado ao alcance)",
     "projeto": "projeto (texto para começar um projeto aqui, ou proposta_id de um projeto para ajudar)",
-    "acao_livre": "acao_livre (texto: qualquer outra coisa que você queira fazer; o mundo registra e quem estiver perto vê)",
+    "acao_livre": "acao_livre (texto: qualquer outra coisa que você queira fazer; um árbitro vê se aquilo muda algo físico, "
+                  "o mundo decide se dá certo, e quem estiver perto vê)",
+    "danificar": "danificar (quebrar ou cavar o muro ao seu lado, forçar portão ou porta ao alcance; barulhento)",
+    "reforcar": "reforcar (reforçar ou aumentar o muro ao seu lado, ou o portão; custa material)",
+    "consertar": "consertar (tapar um buraco no muro ao seu lado ou consertar um portão quebrado; custa material)",
+    "arremessar": "arremessar (item: comida|dinheiro|pedra, quantidade, alvo opcional; por cima do muro ou em alguém perto)",
+    "pegar": "pegar (o que está no chão perto de você, ou o que você escondeu aqui)",
+    "esconder": "esconder (item, quantidade; esconde no lugar onde você está)",
+    "vigiar": "vigiar (ficar de guarda: você vê e pode impedir quem tenta quebrar, forçar ou roubar perto)",
 }
 
 
@@ -47,7 +57,7 @@ class Intent(BaseModel):
     texto: str | None = Field(None, max_length=400, description="Fala, grito ou texto da regra.")
     procedimento: Literal["maioria", "unanimidade", "decreto"] | None = None
     proposta_id: str | None = Field(None, description="Id de proposta (p001) ou de projeto (j001).")
-    item: Literal["comida", "dinheiro"] | None = None
+    item: Literal["comida", "dinheiro", "pedra"] | None = None
     quantidade: float | None = Field(None, ge=0.0, le=100000.0)
     voto: Literal["sim", "nao", "abstencao"] | None = None
     perigo: float | None = Field(None, ge=0.0, le=1.0,
@@ -59,7 +69,7 @@ def intent_json_schema(acoes: list[str] | tuple[str, ...] | None = None) -> dict
     schema = Intent.model_json_schema()
     if acoes:
         schema["properties"]["acao"]["enum"] = list(acoes)
-    if not acoes or not {"comprar", "vender", "dar", "roubar"} & set(acoes):
+    if not acoes or not {"comprar", "vender", "dar", "roubar", "arremessar", "esconder", "pegar"} & set(acoes):
         for k in ("item", "quantidade"):
             schema["properties"].pop(k, None)
     return schema

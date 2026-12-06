@@ -84,6 +84,17 @@ def frame(sim: Simulation) -> dict:
         out["x"] = [sim.cenario.campos_pessoa(p) for p in people]
     if sim.world.gates:
         out["portoes"] = [[int(g.locked), int(g.broken), g.door_hp] for g in sim.world.gates.values()]
+    w = sim.world
+    if w.extra_walls:     # alinhado a mapa.muros (ordenado): [resistência %, altura, buraco]
+        out["muro"] = [[int(round(100 * w.wall_hp.get(c, 0) / max(1e-9, w.wall_max.get(c, 1)))),
+                        w.wall_height.get(c, 1), int(c in w.holes)] for c in sorted(w.extra_walls)]
+    chao = [[c[0], c[1], round(v.get("comida", 0.0), 1), round(v.get("dinheiro", 0.0), 1)]
+            for c, v in sorted(w.ground.items()) if any(x > 0 for x in v.values())]
+    if chao:
+        out["chao"] = chao
+    vig = getattr(sim.cenario, "vigias", None)
+    if vig:
+        out["vigias"] = sorted(pid for pid, (_, t) in vig.items() if sim.tick - t <= 1)
     return out
 
 
@@ -139,6 +150,18 @@ def describe(e: dict, names: dict, bnames: dict) -> str | None:
         return f"{n(a)}: {pay.get('texto', '')}"
     if typ == "forcar_porta" and e["status"] == "accepted":
         return f"{n(a)} forçou {'o portão' if pay.get('portao') else 'uma porta'}"
+    if typ == "muro_aberto":
+        return f"🧱 {n(a)} abriu um buraco no muro"
+    if typ == "muro_fechado":
+        return f"🧱 {n(a)} tapou um buraco no muro"
+    if typ == "muro_elevado":
+        return f"🧱 {n(a)} deixou um trecho do muro mais alto (nível {pay.get('altura', '?')})"
+    if typ == "arremessar" and e["status"] == "accepted":
+        if pay.get("item") == "pedra":
+            return f"{n(a)} arremessou uma pedra" + (" por cima do muro" if pay.get("por_cima") else "") + \
+                (f" e acertou {n(pay['acertou'])}" if pay.get("acertou") else "")
+        return f"{n(a)} jogou {pay.get('quantidade', '')} de {pay.get('item')}" + \
+            (" por cima do muro" if pay.get("por_cima") else "") + ("" if pay.get("passou", True) else " (não passou)")
     if typ == "portao_arrombado":
         return f"O {bnames.get(pay.get('portao'), 'portão')} foi arrombado"
     return None

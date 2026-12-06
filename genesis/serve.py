@@ -65,7 +65,8 @@ class Session:
         brain = MockBrain(seed) if brain_spec == "mock" else LLMBrain(make_client(brain_spec), log, seed,
                                                                      every=sc.llm_every, model_tag=brain_spec)
         with self.lock:
-            self.sim = Simulation(sc, brain, log)
+            from .run import make_arbitro
+            self.sim = Simulation(sc, brain, log, arbitro=make_arbitro("auto", brain, log))
             self.last_seq = 0
             self.error = None
             data = header(self.sim)

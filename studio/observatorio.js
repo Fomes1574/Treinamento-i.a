@@ -23,7 +23,8 @@
     votar: ['Voto', 'law'], votacao_encerrada: ['Votação', 'law'],
     anuncio: ['Notícia', 'warn'], relatorio: ['Relatório', 'warn'], mudanca_mundo: ['Mudança no mundo', 'warn'],
     impacto: ['Impacto', 'bad'], roubar: ['Roubo', 'bad'], forcar_porta: ['Forçou', 'bad'], portao_arrombado: ['Portão arrombado', 'bad'],
-    dar: ['Doação', 'ok'], projeto: ['Projeto', 'law'], projeto_concluido: ['Projeto pronto', 'law'], acao_livre: ['Ação livre', '']
+    dar: ['Doação', 'ok'], muro_aberto: ['Muro aberto', 'bad'], muro_fechado: ['Muro tapado', 'ok'], muro_elevado: ['Muro mais alto', 'warn'],
+    arremessar: ['Arremesso', 'warn'], projeto: ['Projeto', 'law'], projeto_concluido: ['Projeto pronto', 'law'], acao_livre: ['Ação livre', '']
   };
   const IND_LABEL = {
     ano: 'Ano', indice_precos: 'Índice de preços', preco_comida: 'Preço da ração', estoque_mercados: 'Estoque nos mercados',
@@ -32,7 +33,9 @@
     roubos: 'Roubos', doacoes: 'Doações', acoes_livres: 'Ações livres', projetos_concluidos: 'Projetos concluídos',
     reserva_anos: 'Reserva (anos)', anos_para_impacto: 'Anos até o impacto', abrigos_concluidos: 'Abrigos prontos',
     vagas_abrigo: 'Vagas em abrigos', comida_media_periferia: 'Comida · periferia', comida_media_centro: 'Comida · centro',
-    famintos_periferia: 'Famintos · periferia', famintos_centro: 'Famintos · centro', portoes_abertos: 'Portões abertos', travessias: 'Travessias'
+    famintos_periferia: 'Famintos · periferia', famintos_centro: 'Famintos · centro', portoes_abertos: 'Portões abertos', travessias: 'Travessias',
+    buracos_no_muro: 'Buracos no muro', altura_media_muro: 'Altura média do muro', resistencia_muro: 'Resistência do muro (%)',
+    vigias_ativos: 'Vigias ativos', pedradas: 'Pedradas', arremessos: 'Arremessos', comida_no_chao: 'Comida no chão', comida_escondida: 'Comida escondida'
   };
   const IND_COLORS = ['#95c4eb', '#e2bf85', '#c39be8', '#9ae4cd'];
   const indLabel = k => IND_LABEL[k] || k;
@@ -144,13 +147,22 @@
     // muros e portões do cenário
     const mapa = r.mapa;
     if (mapa.muros && mapa.muros.length) {
-      const wh = 1.6;
-      mapa.muros.slice().sort((a, b) => (a[0] + a[1]) - (b[0] + b[1])).forEach(([x, y]) => {
+      // estado por trecho (alinhado a mapa.muros): [resistência %, altura, buraco]
+      mapa.muros.map((c, k) => [c, (f.muro || [])[k] || [100, 1, 0]]).sort((a, b) => (a[0][0] + a[0][1]) - (b[0][0] + b[0][1])).forEach(([[x, y], ms]) => {
+        const hole = ms[2], wh = hole ? .35 : 1.6 * (1 + .45 * (ms[1] - 1)), dmg = Math.max(0, Math.min(1, 1 - ms[0] / 100));
         const pts = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]];
         const top = pts.map(q => toScreen(q[0], q[1], wh)), bot = pts.map(q => toScreen(q[0], q[1], 0));
-        ctx.beginPath(); [bot[1], bot[2], top[2], top[1]].forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fillStyle = '#5b4f4a'; ctx.fill();
-        ctx.beginPath(); [bot[2], bot[3], top[3], top[2]].forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fillStyle = '#6e615a'; ctx.fill();
-        ctx.beginPath(); top.forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fillStyle = '#8c7d73'; ctx.fill();
+        const tint = (hex) => hole ? '#3a3230' : shadeHex(hex, 1 - .35 * dmg);
+        ctx.beginPath(); [bot[1], bot[2], top[2], top[1]].forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fillStyle = tint('#5b4f4a'); ctx.fill();
+        ctx.beginPath(); [bot[2], bot[3], top[3], top[2]].forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fillStyle = tint('#6e615a'); ctx.fill();
+        ctx.beginPath(); top.forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fillStyle = hole ? '#1d1817' : ms[1] > 1 ? '#a39184' : tint('#8c7d73'); ctx.fill();
+        if (dmg > .3 && !hole) { const m = toScreen(x + .5, y + .5, wh * .6); ctx.strokeStyle = '#2a2220'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(m[0] - unit * .15, m[1] - unit * .2); ctx.lineTo(m[0] + unit * .05, m[1]); ctx.lineTo(m[0] - unit * .05, m[1] + unit * .2); ctx.stroke(); }
+        if (hole && O.labels && unit >= 7) label(ctx, 'buraco', top[0][0], top[0][1] - 4, '#e78e82');
+      });
+      // coisas no chão: [x, y, comida, dinheiro]
+      (f.chao || []).forEach(([x, y, c, d]) => {
+        const v = toScreen(x + .5, y + .5, .1), rr = Math.max(3, unit * .2);
+        ctx.beginPath(); ctx.arc(v[0], v[1], rr, 0, 6.283); ctx.fillStyle = c > 0 ? '#d9a35b' : '#9ad18a'; ctx.fill(); ctx.strokeStyle = '#0b1118'; ctx.lineWidth = 1; ctx.stroke();
       });
       (mapa.portoes || []).forEach((g, gi) => {
         const st = (f.portoes || [])[gi] || [1, 0, 0];
@@ -186,6 +198,7 @@
       ctx.fillStyle = shadeHex(col, .72); roundRect(ctx, base[0] - bw / 2, head[1] + bw * .9, bw, base[1] - head[1] - bw * .9, bw * .45); ctx.fill();
       ctx.beginPath(); ctx.arc(head[0], head[1] + bw * .45, bw * .62, 0, 6.283); ctx.fillStyle = st === 2 ? '#a7b28f' : '#e2c8ad'; ctx.fill();
       if (row[3]) { ctx.beginPath(); ctx.arc(head[0] + bw, head[1], bw * .32, 0, 6.283); ctx.fillStyle = '#e78e82'; ctx.fill(); }
+      if (f.vigias && pr && f.vigias.includes(pr.id)) { ctx.beginPath(); ctx.arc(head[0], head[1] + bw * .45, bw * 1.3, 0, 6.283); ctx.strokeStyle = '#7fb2ff'; ctx.lineWidth = 1.6; ctx.stroke(); }
       if (st === 0 && row[4] >= .6) { ctx.beginPath(); ctx.arc(head[0], head[1] + bw * .45, bw * 1.15, 0, 6.283); ctx.strokeStyle = '#e2bf85aa'; ctx.lineWidth = 1; ctx.stroke(); }
       O.hits.push({ kind: 'p', i, x: (base[0] + head[0]) / 2, y: (base[1] + head[1]) / 2, r: Math.max(8, unit * .6) });
       if (i === si) selLabel = [pr ? (pr.forasteiro ? 'Forasteiro' : pr.nome) : '?', head[0], head[1] - bw * .4]; else if (O.labels && O.zoom >= 1.6) label(ctx, pr ? (pr.forasteiro ? 'Forasteiro' : pr.nome) : '?', head[0], head[1] - bw * .4, '#dce6df');

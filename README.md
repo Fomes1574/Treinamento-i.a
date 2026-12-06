@@ -11,7 +11,7 @@ Laboratório de universos simulados com agentes de IA autônomos. **Todo o traba
 - [`cenarios/`](cenarios/): cenários do usuário em JSON (exemplos: `seca`, `colapso_bancario`).
 - [`studio/`](studio/README.md): Genesis Studio. Interface com a cidade renderizada no Blender a partir do mapa do motor, Observatório com replays reais e modo ao vivo.
 - [`resultados/`](resultados/): saídas de experimentos (10 sementes × 2 condições) e uma execução de exemplo.
-- [`tests/`](tests/): 92 testes. Cobrem invariantes, todos os cenários (determinismo, conservação da comida, portões, meteoro, JSON), contrato, servidor, estresse até 300 habitantes e interface (Playwright).
+- [`tests/`](tests/): 103 testes. Cobrem invariantes, todos os cenários (determinismo, conservação da comida, portões, meteoro, JSON), física do muro, árbitro e livre-arbítrio, contrato, servidor, estresse até 300 habitantes e interface (Playwright).
 
 ## Começo rápido
 

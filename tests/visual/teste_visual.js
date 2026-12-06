@@ -166,20 +166,23 @@ async function staticSuite(browser) {
   const sp = sc.page;
   await sp.click('[data-page=world]'); await sp.waitForTimeout(600);
   const keys = await sp.evaluate(() => Object.keys(window.GENESIS_RUNS));
-  for (const k of ['meteoro-aviso_curto-1', 'escassez-padrao-1', 'inflacao-inflacao_20-1', 'muro-controlados-1']) check(keys.includes(k), 'replay ' + k + ' embutido');
-  await sp.selectOption('#obsRun', 'muro-controlados-1'); await sp.waitForTimeout(500);
+  for (const k of ['meteoro-aviso_curto-1', 'escassez-padrao-1', 'inflacao-inflacao_20-1', 'muro-fechados-1']) check(keys.includes(k), 'replay ' + k + ' embutido');
+  await sp.selectOption('#obsRun', 'muro-fechados-1'); await sp.waitForTimeout(500);
   await setTimeline(sp, 120);
   let sd = await dbg(sp);
-  check(sd.key === 'muro-controlados-1', 'troca para o cenário do muro');
+  check(sd.key === 'muro-fechados-1', 'troca para o cenário do muro');
   const stats = await sp.textContent('.obs-stats');
   check(stats.includes('Vivos') && stats.includes('Comida · periferia'), 'estatísticas mostram indicadores do cenário');
   check(/Ano \d · dia \d+/.test(await sp.textContent('#obsClock')), 'relógio em anos e dias');
   check((await sp.textContent('#obsInspector')).includes('Indicadores agora'), 'inspetor mostra indicadores globais');
   check(await canvasVariance(sp, 'obsCanvas') > 50, 'mapa com muro desenhado');
   check(await canvasVariance(sp, 'censusCanvas') > 5, 'gráfico de indicadores desenhado');
+  const fis = await sp.evaluate(() => { const r = window.GENESIS_RUNS['muro-fechados-1']; const last = r.frames[r.frames.length - 1]; return { n: r.mapa.muros.length, m: (last.muro || []).length, buracos: (last.muro || []).filter(m => m[2]).length, alto: (last.muro || []).filter(m => m[1] > 1).length }; });
+  check(fis.m === fis.n && fis.buracos > 0 && fis.alto > 0, 'estado do muro por trecho (buracos e trechos mais altos) no replay');
+  await setTimeline(sp, 729);
   await sp.screenshot({ path: path.join(OUT, 'cenario_muro.png') });
   const who = await sp.evaluate(() => {
-    const r = window.GENESIS_RUNS['muro-controlados-1'], O = window.GENESIS_OBS;
+    const r = window.GENESIS_RUNS['muro-fechados-1'], O = window.GENESIS_OBS;
     const f = r.frames[O.fi];
     const i = f.p.findIndex(q => q[2] === 0);
     return r.pessoas[Math.max(0, i)].id;

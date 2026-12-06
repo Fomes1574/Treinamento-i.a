@@ -40,6 +40,17 @@ def make_brain(spec: str, log: EventLog, seed: int, sc: Scenario):
     return LLMBrain(make_client(spec), log, seed, every=sc.llm_every, salience=sc.llm_salience, model_tag=spec)
 
 
+def make_arbitro(spec: str, brain, log: EventLog):
+    """regras (padrão com mock) | llm (usa o mesmo cliente do cérebro) | auto (llm se o cérebro for LLM)."""
+    from .arbitro import ArbitroLLM, ArbitroRegras
+    client = getattr(brain, "client", None)
+    if spec == "regras" or client is None:
+        if spec == "llm" and client is None:
+            raise ValueError("--arbitro llm precisa de um cérebro LLM (ex.: --brain ollama:MODELO)")
+        return ArbitroRegras()
+    return ArbitroLLM(client, log, getattr(brain, "model_tag", None))
+
+
 def build(args) -> Simulation:
     sc = Scenario(seed=args.seed, cenario=args.cenario, condition=args.variante or args.condition,
                   n_humans=args.humans, ticks=args.ticks, params=parse_params(args.param))
@@ -47,7 +58,8 @@ def build(args) -> Simulation:
     if args.db:
         Path(args.db).parent.mkdir(parents=True, exist_ok=True)
     log = EventLog(args.db or ":memory:")
-    return Simulation(sc, make_brain(args.brain, log, args.seed, sc), log)
+    brain = make_brain(args.brain, log, args.seed, sc)
+    return Simulation(sc, brain, log, arbitro=make_arbitro(args.arbitro, brain, log))
 
 
 def listar() -> str:
@@ -73,6 +85,8 @@ def main(argv=None) -> None:
     ap.add_argument("--param", action="append", metavar="NOME=VALOR", help="troca um parâmetro (repetível)")
     ap.add_argument("--seed", type=int, default=1000)
     ap.add_argument("--brain", default="mock", help="mock | ollama:MODELO | openai:MODELO | claude:MODELO")
+    ap.add_argument("--arbitro", default="auto", choices=["auto", "regras", "llm"],
+                    help="quem traduz ação livre em peça física (auto: LLM se o cérebro for LLM)")
     ap.add_argument("--humans", type=int, default=30)
     ap.add_argument("--ticks", type=int, default=None, help="turnos (padrão: duração do cenário)")
     ap.add_argument("--db", default=None, help="arquivo SQLite do registro (padrão: memória)")

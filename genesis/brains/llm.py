@@ -194,7 +194,7 @@ class LLMBrain:
 
     def system_prompt(self, persona: Persona, obs: Observation) -> tuple[str, dict, int]:
         if obs.cenario == "surto":
-            schema = intent_json_schema()
+            schema = intent_json_schema(obs.acoes or None)
             return (SYSTEM_TEMPLATE.format(persona=persona.describe(), schema=json.dumps(schema, ensure_ascii=False)),
                     schema, PROMPT_VERSION)
         from ..intent import ACTION_HELP

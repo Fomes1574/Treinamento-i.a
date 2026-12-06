@@ -33,8 +33,9 @@ def digest(sim) -> str:
 
 
 def total_comida(sim) -> float:
-    c = sim.cenario
-    return sum(p.recursos.get("comida", 0.0) for p in sim.people.values()) + sum(c.estoque.values()) + c.reserva
+    c, w = sim.cenario, sim.world
+    return (sum(p.recursos.get("comida", 0.0) for p in sim.people.values()) + sum(c.estoque.values()) + c.reserva
+            + w.ground_total("comida") + sum(v.get("comida", 0.0) for v in w.stash.values()))
 
 
 ALL = catalogo_ids()
@@ -80,7 +81,7 @@ def test_conservacao_da_comida(cid):
     inicial = total_comida(sim)
     sim.run()
     c = sim.cenario.contadores
-    esperado = inicial + c["comida_entrada"] - c["comida_consumida"]
+    esperado = inicial + c["comida_entrada"] - c["comida_consumida"] - c["comida_perdida"]
     assert total_comida(sim) == pytest.approx(esperado, abs=1e-6)
     assert all(p.recursos.get("comida", 0) >= -1e-9 and p.recursos.get("dinheiro", 0) >= -1e-9
                for p in sim.people.values())

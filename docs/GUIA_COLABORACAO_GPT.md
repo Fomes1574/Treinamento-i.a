@@ -19,7 +19,7 @@
 
 ```bash
 pip install pydantic pytest          # uma vez
-python -m pytest -q                  # tem que passar tudo (hoje: 92 testes)
+python -m pytest -q                  # tem que passar tudo (hoje: 103 testes)
 node tests/visual/teste_visual.js    # se mexeu em studio/ (precisa de Node + Playwright)
 ```
 
@@ -43,6 +43,7 @@ Mensagem de commit em português, no formato `tipo(área): o que mudou`. Exemplo
 | `genesis/` | **Motor** em Python: a autoridade sobre os fatos | Testes em `tests/` |
 | `genesis/cenarios/` | Universos plugáveis: `base.py` (ganchos), `surto.py`, `sociedade.py` (escassez, meteoro, inflação, muro) | Leia `docs/CENARIOS.md` |
 | `cenarios/` | Cenários do usuário em JSON (sem código) | — |
+| `genesis/cenarios/fisica.py`, `genesis/arbitro.py`, `genesis/brains/livre_arbitrio.py` | Física genérica (muro, chão, esconderijos, vigias), árbitro da ação livre e livre-arbítrio do mock | `tests/test_fisica.py` |
 | `genesis/lote.py` | Muitas execuções: cenários × variantes × sementes × varreduras | — |
 | `genesis/export.py` | Contrato motor → interface `genesis-replay` v2 | Mudou? Suba a versão |
 | `genesis/serve.py` | Servidor local (somente 127.0.0.1) que liga o Studio ao motor | — |

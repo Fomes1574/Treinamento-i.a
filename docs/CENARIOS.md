@@ -48,8 +48,64 @@ casas) é a mesma em todas as variantes: as execuções são pareadas.
   - `propor_regra` e `votar` com o procedimento que o próprio agente escolher.
 - **Muros e portões** (núcleo): só passa quem tem autorização. Um portão pode ser trancado, destrancado, forçado
   e arrombado. Quem atravessa fica registrado.
-- **Conservação:** comida nas pessoas + mercados + reserva = inicial + entradas de fora − consumida. Roubo,
-  doação e venda só transferem comida. Há teste para isso.
+- **Conservação:** comida nas pessoas + mercados + reserva + chão + esconderijos = inicial + entradas de fora −
+  consumida − perdida (arremessos que não passam). Roubo, doação, venda, arremesso e esconderijo só transferem
+  comida. Há teste para isso.
+
+## Física genérica: o mundo pode ser mudado por quem vive nele
+
+Peças físicas que valem para qualquer cenário com muros, portões e objetos (`genesis/cenarios/fisica.py`). Elas
+não decidem o que alguém faz: só o que acontece quando alguém tenta. Cada uma tem custo, chance e testemunhas.
+
+| Ação | O que acontece |
+|---|---|
+| `danificar` | Tira resistência do trecho de muro ao lado (mais com coragem). A zero, abre um **buraco** por onde se passa. Marretadas se ouvem do outro lado. Sem muro perto, força porta ou portão |
+| `reforcar` | Custa material (R$, corrigido pela inflação). Acima de 1,5× a resistência original, o trecho **sobe um nível** (mais difícil de jogar coisas por cima) |
+| `consertar` | Tapa um buraco aos poucos (também custa material) |
+| `arremessar` | Comida, dinheiro ou pedra, por cima do muro ou em alguém perto. Muro alto erra mais; comida que não passa cai do seu lado e parte se perde. Pedra pode ferir |
+| `pegar` | O que está no chão a até 2 passos, ou o que você escondeu aqui |
+| `esconder` | Guarda comida ou dinheiro no lugar onde está. Quem está junto pode notar; quem procura (`roubar` sem alvo) pode achar |
+| `vigiar` | Fica de guarda neste turno e no próximo: vê e pode impedir quem tenta quebrar, forçar, roubar ou apedrejar perto |
+| `ir_para "muro"` / `"buraco no muro"` | Vai até o muro do seu lado, ou até um buraco que você conhece |
+
+Ninguém é onisciente: quem não viu um buraco não sabe dele, e a rota do motor **não** passa por buracos que a
+pessoa não conhece. Buracos são descobertos ao vê-los, e quem abre um sabe dele. Parâmetros (`muro_resistencia`,
+`dano_por_dia`, `reforco_por_dia`, `custo_material`, `conserto_necessario`, `alcance_arremesso`,
+`chance_vigia_impedir`) aparecem em `--listar`.
+
+### Árbitro da ação livre
+
+`acao_livre` aceita qualquer texto. O **árbitro** (`genesis/arbitro.py`) só propõe se aquilo é uma peça física
+("subo no telhado e jogo 5 pães por cima do muro" → `arremessar` comida 5). O motor executa a peça com as mesmas
+regras, custos e chances de sempre, e registra as duas coisas (o texto e o efeito). Se não for peça física (uma
+oração, uma música, um discurso), continua valendo como ato social: quem está perto vê.
+
+- `--arbitro regras`: palavras-chave em português, determinístico, sem custo (padrão com o mock).
+- `--arbitro llm`: pergunta ao mesmo LLM do cérebro, com cache no registro; se falhar, cai nas regras.
+- `--arbitro auto` (padrão): LLM se o cérebro for LLM, regras se for mock.
+
+## Livre-arbítrio sem LLM (cérebro mock)
+
+`genesis/brains/livre_arbitrio.py`. A cada turno o habitante:
+
+1. atualiza emoções com o que viu, ouviu e sofreu: raiva, medo, compaixão, medo de roubo e confiança. Há
+   contágio: ver alguém quebrando o muro inflama quem se sente excluído e assusta quem está protegido. Ouvir
+   gritos de fome do outro lado desperta compaixão;
+2. lista o que **pode** fazer agora (só o que a observação permite);
+3. dá a cada opção uma utilidade que mistura traços (coragem, cautela, sociabilidade, liderança, ceticismo),
+   necessidades e emoções. Seguir a rotina também é uma opção;
+4. sorteia com softmax e semente própria: o mais útil é o mais provável, não o certo.
+
+Quem começa a quebrar, reforçar ou vigiar tende a continuar por alguns dias (mais tempo quanto mais coragem).
+Com isso, no cenário `muro` aparecem sem roteiro: gente da periferia marretando o muro perto do portão
+fechado, moradores do centro reforçando e erguendo o muro, vigias impedindo, comida jogada por cima por quem
+ouviu os gritos de fome, pedradas, comida escondida em casa depois de ver um roubo. Exemplo (semente 1, 30
+habitantes, 2 anos, variante `fechados`): 2 buracos abertos, 951 dias de reforço, 60 tentativas impedidas por
+vigias e 37 arremessos.
+
+Isso **não** é um modelo validado de comportamento humano. É uma linha de base com variedade e causas
+legíveis: o campo `pensamento` de cada ação diz o motivo e as emoções. Texto novo, planos longos e ideias que
+ninguém programou vêm do LLM.
 
 ## Criar um cenário sem programar (JSON)
 
@@ -134,5 +190,8 @@ Com o cérebro mock o lote roda em paralelo. Com LLM roda em sequência, porque 
   dados de fonte.
 - Com o mock, padrões como "os mercados fecham porque todos foram construir abrigos" são consequência de regras
   simples. Servem para testar o motor, não para concluir algo sobre pessoas.
+- O árbitro por regras só reconhece verbos comuns em português. Ações físicas que não sejam nenhuma peça (por
+  exemplo, "cavo um túnel por baixo do muro") ainda não têm efeito físico próprio: viram `danificar` ou ato
+  social. Uma peça nova exige programar a física dela.
 - As leis aprovadas não são impostas pelo motor. Existem como texto aceito pelo grupo até alguém agir para
   fazê-las cumprir.

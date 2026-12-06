@@ -23,7 +23,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from .run import make_brain, parse_params
+from .run import make_arbitro, make_brain, parse_params
 
 
 def plano(cenarios: list[str], variantes: list[str] | None, sementes: list[int], varrer: dict[str, list[str]],
@@ -55,7 +55,8 @@ def rodar(job: dict) -> dict:
                   ticks=job.get("ticks"), params=job["params"])
     sc.validate()
     log = EventLog(job.get("db") or ":memory:")
-    sim = Simulation(sc, make_brain(job["brain"], log, job["seed"], sc), log)
+    brain = make_brain(job["brain"], log, job["seed"], sc)
+    sim = Simulation(sc, brain, log, arbitro=make_arbitro(job.get("arbitro", "auto"), brain, log))
     sim.run()
     s = summarize(log)
     inst = institutions(log)
@@ -140,6 +141,7 @@ def main(argv=None) -> None:
     ap.add_argument("--param", action="append", metavar="NOME=VALOR", help="parâmetro fixo para todas as execuções")
     ap.add_argument("--varrer", action="append", metavar="NOME=V1,V2", help="varre os valores de um parâmetro")
     ap.add_argument("--brain", default="mock")
+    ap.add_argument("--arbitro", default="auto", choices=["auto", "regras", "llm"])
     ap.add_argument("--humans", type=int, default=30)
     ap.add_argument("--ticks", type=int, default=None, help="turnos (padrão: duração de cada cenário)")
     ap.add_argument("--processos", type=int, default=max(1, (os.cpu_count() or 2) - 1))
@@ -163,7 +165,7 @@ def main(argv=None) -> None:
     if args.dbdir:
         Path(args.dbdir).mkdir(parents=True, exist_ok=True)
     for j in jobs:
-        j.update(brain=args.brain, humans=args.humans, ticks=args.ticks)
+        j.update(brain=args.brain, humans=args.humans, ticks=args.ticks, arbitro=args.arbitro)
         if args.dbdir:
             tag = f"{j['cenario']}_{j['variante']}_{j['varredura'].replace('=', '-').replace(',', '_')}_s{j['seed']}"
             j["db"] = str(Path(args.dbdir) / f"{tag.replace('__', '_')}.sqlite")

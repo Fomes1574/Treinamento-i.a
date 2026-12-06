@@ -77,6 +77,14 @@ class World:
         self.gates: dict[str, Gate] = {}
         self.gate_at: dict[tuple[int, int], str] = {}
         self.extra_walls: set[tuple[int, int]] = set()      # muros do cenário (para desenhar)
+        # estado físico dos muros do cenário: resistência, altura (1 = normal) e buracos
+        self.wall_hp: dict[tuple[int, int], float] = {}
+        self.wall_max: dict[tuple[int, int], float] = {}
+        self.wall_height: dict[tuple[int, int], int] = {}
+        self.holes: set[tuple[int, int]] = set()
+        # objetos no chão (célula -> {item: quantidade}) e esconderijos ((prédio, dono) -> {item: qtd})
+        self.ground: dict[tuple[int, int], dict[str, float]] = {}
+        self.stash: dict[tuple[str, str], dict[str, float]] = {}
         self.districts: dict[str, str] = {}                  # bid -> distrito
         self.door_at: dict[tuple[int, int], str] = {}
         for i, (name, kind) in enumerate(BUILDING_SPECS):
@@ -113,18 +121,50 @@ class World:
         return True
 
     # --- muros e portões (cenários) --------------------------------------
-    def add_wall(self, cells, gates: list[tuple[str, str, tuple[int, int]]] = ()) -> None:
+    def add_wall(self, cells, gates: list[tuple[str, str, tuple[int, int]]] = (), hp: float = 40.0) -> None:
         gate_cells = {g[2] for g in gates}
         for c in cells:
             if c not in gate_cells and self.in_bounds(c):
                 self.walls.add(c)
                 self.extra_walls.add(c)
+                self.wall_hp[c] = self.wall_max[c] = float(hp)
+                self.wall_height[c] = 1
         for gid, name, pos in gates:
             self.gates[gid] = Gate(gid, name, pos)
             self.gate_at[pos] = gid
             self.walls.discard(pos)
+        self._walls_changed()
+
+    def _walls_changed(self) -> None:
         self._grid_cache = None
         self._route_cache.clear()
+
+    def open_hole(self, c: tuple[int, int]) -> None:
+        """O trecho de muro cedeu: vira passagem (continua sendo desenhado como muro quebrado)."""
+        self.walls.discard(c)
+        self.holes.add(c)
+        self.wall_hp[c] = 0.0
+        self._walls_changed()
+
+    def close_hole(self, c: tuple[int, int], hp: float) -> None:
+        self.holes.discard(c)
+        self.walls.add(c)
+        self.wall_hp[c] = hp
+        self._walls_changed()
+
+    def wall_cells_near(self, p: tuple[int, int], radius: int = 1, holes: bool = False) -> list[tuple[int, int]]:
+        """Trechos de muro do cenário (inteiros, ou buracos se holes=True) a até `radius` células."""
+        pool = self.holes if holes else (self.extra_walls - self.holes)
+        return sorted((c for c in pool if self.dist(p, c) <= radius), key=lambda c: (self.dist(p, c), c))
+
+    def add_ground(self, c: tuple[int, int], item: str, qty: float) -> None:
+        if qty <= 0:
+            return
+        cell = self.ground.setdefault(c, {})
+        cell[item] = round(cell.get(item, 0.0) + qty, 4)
+
+    def ground_total(self, item: str) -> float:
+        return sum(v.get(item, 0.0) for v in self.ground.values())
 
     def gate_near(self, p: tuple[int, int]) -> Gate | None:
         for g in self.gates.values():

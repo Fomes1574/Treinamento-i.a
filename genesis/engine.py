@@ -46,9 +46,11 @@ def compass(a: tuple[int, int], b: tuple[int, int]) -> str:
 
 class Simulation:
     def __init__(self, scenario: Scenario, brain: Brain, log: EventLog | None = None,
-                 run_id: str | None = None) -> None:
+                 run_id: str | None = None, arbitro=None) -> None:
+        from .arbitro import ArbitroRegras
         self.cfg = scenario
         self.brain = brain
+        self.arbitro = arbitro or ArbitroRegras()   # traduz ação livre em peça física (só propõe)
         self.log = log or EventLog()
         scenario.validate()
         self.cenario_cls = scenario.cenario_cls()

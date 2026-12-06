@@ -21,9 +21,10 @@ import math
 from ..entities import DEAD, DESTROYED, HUMAN, INCUBATING, JOBS, Person
 from ..perception import Heard
 from .base import ACOES_NUCLEO, Cenario
+from .fisica import ACOES_FISICA, AJUDA_FISICA, PARAMS_FISICA, Fisica
 
 ACOES_SOCIEDADE = ACOES_NUCLEO + ("trabalhar", "comprar", "vender", "dar", "roubar", "forcar_porta",
-                                  "projeto", "acao_livre")
+                                  "projeto", "acao_livre") + ACOES_FISICA
 ABRIGO_PALAVRAS = ("abrigo", "bunker", "refúgio", "refugio", "subterr", "porão", "porao")
 
 
@@ -41,7 +42,7 @@ def gini(values: list[float]) -> float:
     return round((2 * cum) / (n * total) - (n + 1) / n, 3)
 
 
-class Sociedade(Cenario):
+class Sociedade(Fisica, Cenario):
     ID = "sociedade"
     NOME = "Sociedade"
     DESCRICAO = ("Uma cidade comum ao longo dos anos: trabalho, comida, dinheiro, preços, regras e projetos. "
@@ -93,6 +94,7 @@ class Sociedade(Cenario):
         "dias_para_enterro": 3,
         "relatorio_anual": True,
         "aviso_publico": True,
+        **PARAMS_FISICA,
     }
     PARAMS_AJUDA = {
         "passos_por_turno": "células andadas por turno (grande = chega no destino no mesmo dia)",
@@ -118,6 +120,7 @@ class Sociedade(Cenario):
         "dias_para_enterro": "dias até um corpo deixar de ser visto na rua",
         "relatorio_anual": "a Prefeitura publica todo ano preços e inflação (números reais)",
         "aviso_publico": "o fato central do cenário é de conhecimento público",
+        **AJUDA_FISICA,
     }
     VARIANTES = {"padrao": {}}
     VARIANTES_AJUDA = {"padrao": "cidade comum, inflação baixa, comida chegando de fora"}
@@ -138,6 +141,7 @@ class Sociedade(Cenario):
                            "dinheiro_criado": 0.0, "dinheiro_gasto": 0.0, "roubos": 0, "roubos_falhos": 0,
                            "doacoes": 0, "acoes_livres": 0, "travessias": 0, "mortes_fome": 0}
         self.morte_em: dict[str, int] = {}
+        self._init_fisica()
 
     @classmethod
     def validar(cls, p: dict) -> list[str]:
@@ -286,6 +290,17 @@ class Sociedade(Cenario):
                       "saude": round(p.saude, 2), "fome": p.fome, "preco_comida": self.preco_publico,
                       "consumo_dia": self.p["consumo_dia"], "dia_da_semana": int(sim.tick * self.dias) % 7}
         obs.world_facts = self.fatos_publicos()
+        obs.surroundings = self.arredores(p)
+        w = sim.world
+        if w.extra_walls:
+            obs.status["muro_ao_lado"] = bool(w.wall_cells_near(p.pos, 1))
+            obs.status["buraco_ao_lado"] = bool(w.wall_cells_near(p.pos, 1, holes=True))
+            obs.status["buracos_conhecidos"] = len(self.conhece_buraco.get(p.pid, ()))
+            obs.status["muro_altura"] = max((w.wall_height.get(c, 1) for c in w.wall_cells_near(p.pos, 1)), default=0)
+            obs.places = obs.places + ["muro"] + (["buraco no muro"] if self.conhece_buraco.get(p.pid) else [])
+        obs.status["chao_perto"] = round(sum(sum(v.values()) for c, v in w.ground.items() if w.dist(p.pos, c) <= 2), 2)
+        obs.status["vigia_perto"] = any(gid != p.pid and sim.tick - t <= 1 and w.dist(gp, p.pos) <= 5
+                                        for gid, (gp, t) in self.vigias.items())
         obs.status["projetos_cidade"] = self.projetos_publicos()
         news = self.pending_news.pop(p.pid, [])
         obs.news = news
@@ -315,8 +330,89 @@ class Sociedade(Cenario):
     # ------------------------------------------------------------------ ações
     def aplicar(self, p: Person, it):
         a = it.acao
+        if a == "ir_para":
+            return self._ir_para(p, it)
         fn = getattr(self, f"_a_{a}", None)
         return fn(p, it) if fn else None
+
+    def _ir_para(self, p: Person, it):
+        """ir_para "muro" / "buraco no muro"; e, para os outros destinos, a rota só usa os buracos que a
+        pessoa conhece (o motor não pode guiá-la por uma passagem que ela nunca viu)."""
+        sim, w = self.sim, self.sim.world
+        if getattr(self, "_em_rota", False):
+            return None
+        dest = (it.destino or "").lower()
+        if w.extra_walls and ("muro" in dest or "buraco" in dest):
+            return self._ir_ao_muro(p, "buraco" in dest)
+        desconhecidos = w.holes - self.conhece_buraco.get(p.pid, set())
+        if not desconhecidos:
+            return None
+        self._em_rota = True
+        w.walls |= desconhecidos
+        w._walls_changed()
+        try:
+            return sim.apply(p, it)
+        finally:
+            w.walls -= desconhecidos
+            w._walls_changed()
+            self._em_rota = False
+
+    def _ir_ao_muro(self, p: Person, buraco: bool):
+        sim, w = self.sim, self.sim.world
+        here = self._here(p)
+        if here is not None and here.door_closed() and p.pos != here.door:
+            if p.pid not in here.key_holders:
+                return False, f"A porta da {here.name}, onde você está, está trancada.", {}, []
+        conhecidos = sorted(self.conhece_buraco.get(p.pid, set()) & w.holes)
+        if buraco:
+            if not conhecidos:
+                return False, "Você não conhece nenhum buraco no muro.", {}, []
+            alvos = conhecidos
+        else:
+            if w.wall_cells_near(p.pos, 1):
+                return True, "Você já está junto ao muro.", {"pos": list(p.pos)}, []
+            alvos = sorted(w.extra_walls - w.holes)
+        opened = w.gates_open_for(p.pid)
+        lado = p.pos[0] > getattr(self, "MURO_X", -1)
+        cands = set()
+        for c in alvos:
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                q = (c[0] + dx, c[1] + dy)
+                if buraco and q == c:
+                    continue
+                if w.passable(q) and q not in w.extra_walls and w.building_of(q) is None:
+                    cands.add(q)
+            if buraco:
+                cands.add(c)
+        # prefere o próprio lado do muro (para chegar ao muro não é preciso atravessá-lo)
+        if not buraco and hasattr(self, "MURO_X"):
+            mesmo = {c for c in cands if (c[0] > self.MURO_X) == lado}
+            cands = mesmo or cands
+        ordem = sorted(cands, key=lambda c: (w.dist(p.pos, c), c))
+        desconhecidos = w.holes - set(conhecidos)
+        w.walls |= desconhecidos
+        w._walls_changed()
+        try:
+            for goal in ordem[:12]:
+                if p.pos == goal:
+                    return True, "Você já está lá.", {"pos": list(p.pos)}, []
+                step = w.next_step(p.pos, goal, opened)
+                if step is None:
+                    continue
+                p.pos = step
+                for _ in range(sim.cfg.passos_por_turno - 1):
+                    if p.pos == goal:
+                        break
+                    nxt = w.next_step(p.pos, goal, opened)
+                    if nxt is None:
+                        break
+                    p.pos = nxt
+                alvo = "buraco no muro" if buraco else "muro"
+                return True, f"Você caminhou até o {alvo}.", {"destino": alvo, "pos": list(p.pos)}, []
+        finally:
+            w.walls -= desconhecidos
+            w._walls_changed()
+        return False, "Não há caminho até lá.", {}, []
 
     def _here(self, p: Person):
         return self.sim.world.building_of(p.pos)
@@ -413,7 +509,16 @@ class Sociedade(Cenario):
         r = sim.rng["economia"]
         item = it.item or "comida"
         here = self._here(p)
-        if not it.alvo or it.alvo.strip().lower() in ("mercado", "estoque", "loja"):
+        stop, vig = self._impedido(p, p.pos, "roubar")
+        if stop:
+            self.contadores["roubos_falhos"] += 1
+            return False, "Um vigia impediu você de roubar.", {"impedido": True}, vig
+        if not it.alvo or it.alvo.strip().lower() in ("mercado", "estoque", "loja", "esconderijo"):
+            if here is not None and here.name not in self.MERCADOS:
+                achou = self.roubar_esconderijo(p, here)
+                if achou is not None:
+                    return achou
+                return False, "Você procurou, mas não achou nada para pegar aqui.", {}, []
             if here is None or here.name not in self.MERCADOS:
                 return False, "Não há de quem roubar aqui.", {}, []
             if item != "comida":
@@ -464,6 +569,9 @@ class Sociedade(Cenario):
     def _a_forcar_porta(self, p, it):
         sim, w = self.sim, self.sim.world
         here = self._here(p)
+        stop, vig = self._impedido(p, p.pos, "forçar a passagem")
+        if stop:
+            return False, "Um vigia impediu você.", {"impedido": True}, vig
         b = here
         if b is None:
             for cand in w.buildings.values():
@@ -552,11 +660,36 @@ class Sociedade(Cenario):
                     sim.pending_witnessed.setdefault(q.pid, []).append(f'{sim.label(q, p)}: "{txt}"')
                     sim.remember(q.pid, "vi", f'{sim.label(q, p)}: "{txt}"', None, 5)
                     seen.add(q.pid)
-        return True, f"Você: {txt}", {"texto": txt, "predio": here.bid if here else None}, sorted(seen)
+        payload = {"texto": txt, "predio": here.bid if here else None}
+        res = f"Você: {txt}"
+        arb = getattr(sim, "arbitro", None)
+        peca = arb.interpretar(txt, tuple(a for a in self.ACOES if a != "acao_livre"),
+                               contexto="; ".join(self.arredores(p))) if arb is not None else None
+        if peca:
+            upd = {"acao": peca["acao"], "texto": None}
+            for k in ("item", "quantidade"):
+                if peca.get(k) is not None:
+                    upd[k] = peca[k]
+            if peca["acao"] == "projeto":
+                upd["texto"] = txt[:120]
+            try:
+                sub_it = it.model_copy(update=upd)
+                ok, efeito, pay, vis = self.aplicar(p, sub_it) or sim.apply(p, sub_it)
+            except Exception:
+                ok, efeito, pay, vis = False, "não deu em nada", {}, []
+            payload.update({"arbitro": peca["acao"], "efeito_ok": ok, "efeito": efeito,
+                            "efeito_payload": pay})
+            seen |= set(vis)
+            res = f"Você: {txt} → {efeito}"
+            sim.log.emit(sim.tick, p.pid, f"livre_{peca['acao']}", {"texto": txt, "ok": ok, **pay},
+                         status="engine", visible_to=sorted(seen))
+        return True, res, payload, sorted(seen)
 
     # ------------------------------------------------------------------ tempo
     def inicio_turno(self) -> None:
         sim, t = self.sim, self.sim.tick
+        for gid in [g for g, (_, tv) in self.vigias.items() if t - tv > 1]:
+            del self.vigias[gid]
         for (turno, k, v) in self.EVENTOS + tuple(self.EVENTOS_VARIANTE.get(sim.cfg.condition, ())):
             if turno == t:
                 self.p[k] = v
@@ -654,6 +787,18 @@ class Sociedade(Cenario):
             "acoes_livres": self.contadores["acoes_livres"],
             "projetos_concluidos": sum(1 for j in self.projetos.values() if j["status"] == "concluido"),
         }
+        w = self.sim.world
+        if w.extra_walls:
+            altos = [w.wall_height.get(c, 1) for c in w.extra_walls]
+            out["buracos_no_muro"] = len(w.holes)
+            out["altura_media_muro"] = round(sum(altos) / len(altos), 2)
+            out["resistencia_muro"] = round(100 * sum(w.wall_hp.get(c, 0) for c in w.extra_walls)
+                                            / max(1.0, sum(w.wall_max.get(c, 1) for c in w.extra_walls)), 1)
+            out["vigias_ativos"] = sum(1 for (_, tv) in self.vigias.values() if self.sim.tick - tv <= 1)
+            out["pedradas"] = self.contadores["pedradas"]
+            out["arremessos"] = self.contadores["arremessos"]
+        out["comida_no_chao"] = round(w.ground_total("comida"), 1)
+        out["comida_escondida"] = round(sum(v.get("comida", 0.0) for v in w.stash.values()), 1)
         if self.reserva_inicial > 0:
             out["reserva_anos"] = round(self.reserva / max(1.0, len(vivos) * self.p["consumo_dia"] * 365), 2)
         return out
@@ -664,7 +809,10 @@ class Sociedade(Cenario):
     def balanco_comida(self) -> dict:
         """Conservação: comida total = inicial + entradas - consumida (roubos e doações só transferem)."""
         pessoas = sum(q.recursos.get("comida", 0.0) for q in self.sim.people.values())
-        return {"pessoas": pessoas, "mercados": sum(self.estoque.values()), "reserva": self.reserva, **self.contadores}
+        w = self.sim.world
+        return {"pessoas": pessoas, "mercados": sum(self.estoque.values()), "reserva": self.reserva,
+                "chao": w.ground_total("comida"), "esconderijos": sum(v.get("comida", 0.0) for v in w.stash.values()),
+                **self.contadores}
 
     @classmethod
     def resumo_extra(cls, log) -> dict:
@@ -875,7 +1023,8 @@ class Muro(Sociedade):
     DESCRICAO = ("Um muro divide a cidade. No centro ficam os mercados, a Prefeitura e os mais ricos; na periferia, "
                  "casas cheias, a escola e a igreja. Só passa pelos portões quem tem autorização.")
     CATEGORIA = "desigualdade"
-    INDICADORES_DESTAQUE = ("comida_media_periferia", "comida_media_centro", "travessias")
+    INDICADORES_DESTAQUE = ("comida_media_periferia", "comida_media_centro", "travessias", "buracos_no_muro",
+                            "altura_media_muro")
     MURO_X = 22
     PORTOES = (("g01", "Portão Norte", (22, 9)), ("g02", "Portão Sul", (22, 19)))
     PARAMS = {**Sociedade.PARAMS, "fracao_rica": 0.3, "multiplicador_riqueza": 8.0, "salario_centro": 1.8,
@@ -911,7 +1060,8 @@ class Muro(Sociedade):
 
     def preparar_mapa(self, world) -> None:
         from ..world import HEIGHT
-        world.add_wall([(self.MURO_X, y) for y in range(HEIGHT)], list(self.PORTOES))
+        world.add_wall([(self.MURO_X, y) for y in range(HEIGHT)], list(self.PORTOES),
+                       hp=float(self.p["muro_resistencia"]))
         for b in world.buildings.values():
             world.districts[b.bid] = "centro" if b.x0 > self.MURO_X else "periferia"
 
