@@ -215,3 +215,15 @@ def test_livre_arbitrio_gera_conflito_no_muro_sem_roteiro():
     from genesis.export import frame, header
     h, f = header(sim), frame(sim)
     assert len(f["muro"]) == len(h["mapa"]["muros"]) and all(len(m) == 3 for m in f["muro"])
+
+
+def test_correcoes_da_primeira_rodada_com_llm():
+    sim = make()
+    assert sim.resolve_place("Mercaria Central") == sim.resolve_place("Mercearia Central") is not None
+    assert sim.resolve_place("Castelo Encantado") is None
+    q = rico(sim)
+    casa = sim.world.buildings[q.home]
+    q.pos = casa.interior()[0]
+    if q.workplace and q.workplace != q.home:
+        ok, res, pay, _ = sim.apply(q, Intent(acao="trabalhar"))
+        assert ok and "em direção ao seu trabalho" in res

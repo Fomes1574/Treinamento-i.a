@@ -303,7 +303,10 @@ class Simulation:
         for b in self.world.buildings.values():
             if b.name.lower() == low or low in b.name.lower() or b.name.lower() in low:
                 return b.bid
-        return None
+        import difflib      # erro de digitação do agente ("Mercaria Central"): o lugar é conhecido, o nome saiu torto
+        nomes = {b.name.lower(): b.bid for b in self.world.buildings.values()}
+        perto = difflib.get_close_matches(low, list(nomes), n=1, cutoff=0.82)
+        return nomes[perto[0]] if perto else None
 
     def apply(self, p: Person, it: Intent) -> tuple[bool, str, dict, list[str]]:
         """Valida e executa. Devolve (aceita, resultado visível, payload, visible_to)."""

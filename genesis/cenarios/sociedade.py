@@ -422,7 +422,11 @@ class Sociedade(Fisica, Cenario):
         if not p.workplace:
             return False, "Você não tem um emprego fixo.", {}, []
         if here is None or here.bid != p.workplace:
-            return False, f"Você precisa estar no seu trabalho ({self.sim.world.buildings[p.workplace].name}).", {}, []
+            nome = self.sim.world.buildings[p.workplace].name
+            ok, res, pay, vis = self.sim.apply(p, it.model_copy(update={"acao": "ir_para", "destino": nome}))
+            if not ok:
+                return False, f"Você precisa estar no seu trabalho ({nome}), mas não conseguiu ir: {res}", {}, []
+            return True, f"Você foi em direção ao seu trabalho ({nome}).", {"indo_para": p.workplace, **pay}, vis
         self.ultimo_trabalho[here.bid] = self.sim.tick
         if p.job == "estudante":
             return True, "Você estudou.", {"predio": here.bid}, []

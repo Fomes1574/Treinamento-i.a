@@ -24,7 +24,7 @@ ACTION_HELP = {
     "barricar": "barricar",
     "atacar": "atacar (alvo)",
     "fugir": "fugir (alvo)",
-    "propor_regra": "propor_regra (texto, procedimento: maioria|unanimidade|decreto)",
+    "propor_regra": "propor_regra (texto, procedimento: maioria|unanimidade|decreto; só DENTRO de um prédio com outras pessoas, que votam; na rua, fale ou grite a ideia e chame todos para um lugar)",
     "votar": "votar (proposta_id, voto: sim|nao|abstencao)",
     "esperar": "esperar",
     "trabalhar": "trabalhar (no seu local de trabalho; recebe salário)",
@@ -36,12 +36,12 @@ ACTION_HELP = {
     "projeto": "projeto (texto para começar um projeto aqui, ou proposta_id de um projeto para ajudar)",
     "acao_livre": "acao_livre (texto: qualquer outra coisa que você queira fazer; um árbitro vê se aquilo muda algo físico, "
                   "o mundo decide se dá certo, e quem estiver perto vê)",
-    "danificar": "danificar (quebrar ou cavar o muro ao seu lado, forçar portão ou porta ao alcance; barulhento)",
-    "reforcar": "reforcar (reforçar ou aumentar o muro ao seu lado, ou o portão; custa material)",
-    "consertar": "consertar (tapar um buraco no muro ao seu lado ou consertar um portão quebrado; custa material)",
+    "danificar": "danificar (quebrar ou cavar o muro ao seu lado, forçar portão ou porta ao alcance; barulhento; precisa estar junto ao muro: use ir_para com destino \"muro\")",
+    "reforcar": "reforcar (reforçar ou aumentar o muro ao seu lado, ou o portão; custa material; precisa estar junto ao muro: use ir_para com destino \"muro\")",
+    "consertar": "consertar (tapar um buraco no muro ao seu lado ou consertar um portão quebrado; custa material; precisa estar junto ao muro: use ir_para com destino \"muro\")",
     "arremessar": "arremessar (item: comida|dinheiro|pedra, quantidade, alvo opcional; por cima do muro ou em alguém perto)",
     "pegar": "pegar (o que está no chão perto de você, ou o que você escondeu aqui)",
-    "esconder": "esconder (item, quantidade; esconde no lugar onde você está)",
+    "esconder": "esconder (item, quantidade; guarda escondido no prédio onde você está; só dentro de um prédio)",
     "vigiar": "vigiar (ficar de guarda: você vê e pode impedir quem tenta quebrar, forçar ou roubar perto)",
 }
 

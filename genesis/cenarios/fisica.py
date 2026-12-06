@@ -104,7 +104,7 @@ class Fisica:
         if not cells:
             if hasattr(self, "_a_forcar_porta"):
                 return self._a_forcar_porta(p, it)      # portão ou porta ao alcance
-            return False, "Não há muro, portão ou porta ao seu alcance.", {}, []
+            return False, "Não há muro, portão ou porta ao seu alcance (vá até o muro: ir_para \"muro\").", {}, []
         c = cells[0]
         stop, vig = self._impedido(p, c, "quebrar o muro")
         if stop:
@@ -136,7 +136,7 @@ class Fisica:
         cells = w.wall_cells_near(p.pos, 1)
         g = w.gate_near(p.pos)
         if not cells and g is None:
-            return False, "Não há muro nem portão ao seu alcance para reforçar.", {}, []
+            return False, "Não há muro nem portão ao seu alcance para reforçar (vá até o muro: ir_para \"muro\").", {}, []
         ok, custo = self._pagar_material(p)
         if not ok:
             return False, f"Você não tem dinheiro para o material ({self._fmt(custo)}).", {}, []
@@ -181,7 +181,7 @@ class Fisica:
                 seen = sim.witness(lambda o: f"{sim.label(o, p)} está consertando o {g.name}", g.pos, exclude=(p.pid,))
                 return True, f"Você trabalhou no conserto do {g.name}" + (" e ele voltou a fechar." if not g.broken else "."), \
                     {"portao": g.gid, "consertado": not g.broken}, seen
-            return False, "Não há buraco no muro nem portão quebrado ao seu alcance.", {}, []
+            return False, "Não há buraco no muro nem portão quebrado ao seu alcance (vá até o muro: ir_para \"muro\").", {}, []
         c = holes[0]
         if any(q.pos == c for q in sim.people.values() if q.acts):
             return False, "Tem alguém passando pelo buraco agora.", {}, []

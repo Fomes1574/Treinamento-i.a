@@ -39,7 +39,9 @@ Cada turno dura {duracao}. A cada turno escolha UMA ação. O mundo decide se el
 Ações possíveis:
 {acoes}
 Você é livre: pode trabalhar, ajudar, negociar, mentir, roubar, propor regras, começar projetos ou
-fazer qualquer outra coisa com acao_livre. Use nomes e descrições exatamente como aparecem em "Você vê".
+fazer qualquer outra coisa com acao_livre. Use nomes de pessoas e de lugares exatamente como aparecem
+em "Você vê" e em "Lugares conhecidos". Fale com suas próprias palavras; não repita frases de outras pessoas.
+Em "pensamento", no máximo duas frases curtas, sempre em português.
 Responda APENAS com um objeto JSON neste esquema: {schema}"""
 
 
@@ -161,7 +163,7 @@ def make_client(spec: str):
 
 # ---------------------------------------------------------------- cérebro
 PROMPT_VERSION = 2          # surto (mantido para o cache antigo continuar válido)
-PROMPT_VERSION_GERAL = 1    # demais cenários
+PROMPT_VERSION_GERAL = 2    # demais cenários
 
 
 class LLMBrain:
@@ -239,7 +241,8 @@ class LLMBrain:
         pid = persona.pid
         if not self._should_call(persona, obs):
             plan = self.plans.get(pid)
-            if plan and plan.acao == "ir_para" and obs.inside != plan.destino and "trancada" not in obs.last_result:
+            recusado = any(k in obs.last_result for k in ("trancada", "não conhece", "Não há caminho", "não é possível"))
+            if plan and plan.acao == "ir_para" and obs.inside != plan.destino and not recusado:
                 return self._fallback(persona, obs, "plano")
             return self._fallback(persona, obs, "rotina")
         system, schema, version = self.system_prompt(persona, obs)
