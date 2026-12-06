@@ -170,7 +170,32 @@ def report_sociedade(log: EventLog, s: dict) -> str:
     lines += ["", f"Ações rejeitadas pelo motor: {s['rejeitadas']}", f"Origem das decisões: {s['origem_decisoes']}"]
     if s["llm"]["chamadas"]:
         lines.append(f"Chamadas ao LLM: {s['llm']}")
+    lines += amostra_llm(log)
     return "\n".join(lines)
+
+
+def amostra_llm(log: EventLog, k: int = 40) -> list[str]:
+    """Decisões que vieram do LLM (com o que ele quis fazer e o que o motor respondeu) e todas as rejeitadas."""
+    names = dict(log.db.execute("SELECT pid, name FROM people WHERE run_id=?", (log.run_id,)).fetchall())
+    evs = [e for e in log.events() if isinstance(e["payload"], dict) and "intencao" in e["payload"]]
+    llm = [e for e in evs if e["payload"].get("origem") == "llm"]
+    rej = [e for e in evs if e["status"] == "rejected"]
+    if not llm and not rej:
+        return []
+
+    def linha(e):
+        it = e["payload"]["intencao"]
+        extra = ", ".join(f"{c}={it[c]!r}" for c in ("destino", "alvo", "item", "quantidade", "texto", "procedimento",
+                                                     "voto", "proposta_id", "direcao") if it.get(c) not in (None, ""))
+        res = "ok" if e["status"] == "accepted" else f"REJEITADA: {e.get('reason') or ''}"
+        pens = f' — pensou: "{it["pensamento"]}"' if it.get("pensamento") else ""
+        return (f"- t{e['tick']} {names.get(e['actor'], e['actor'])} [{e['payload'].get('origem')}]: "
+                f"{it.get('acao')}({extra}) → {res}{pens}")
+    out = ["", f"## Decisões do LLM (amostra de {min(k, len(llm))} de {len(llm)})", ""]
+    out += [linha(e) for e in llm[:k]] or ["- nenhuma"]
+    out += ["", f"## Ações rejeitadas pelo motor ({len(rej)})", ""]
+    out += [linha(e) for e in rej[:k]] or ["- nenhuma"]
+    return out
 
 
 def report_markdown(log: EventLog) -> str:
