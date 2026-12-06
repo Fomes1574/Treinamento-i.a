@@ -30,6 +30,9 @@ PROTESTOS = ("organizo um protesto contra o muro com os vizinhos",
              "faço um discurso sobre a injustiça de quem vive do lado de cá")
 PROTESTOS_GERAIS = ("organizo uma assembleia para discutir a situação da cidade",
                     "escrevo uma carta à Prefeitura cobrando providências")
+CAMPANHAS = ("organizo os vizinhos para cobrar quem deixou isso acontecer",
+             "faço uma vigília em memória de quem morreu e chamo todo mundo",
+             "pinto na parede os nomes de quem morreu")
 GRITOS_MURO = ("Derrubem esse muro!", "Deixem a gente passar! Tem gente passando fome aqui!",
                "Vocês aí do outro lado, abram os portões!")
 
@@ -46,6 +49,7 @@ def tr(t: dict, k: str) -> float:
 def atualizar_emocoes(persona, obs: Observation, st: dict) -> dict:
     """Emoções decaem com o tempo e sobem com o que acontece. Devolve o dicionário de emoções."""
     e = st.setdefault("emo", {"raiva": 0.0, "medo": 0.0, "compaixao": 0.0, "medo_roubo": 0.0, "confianca": 0.3})
+    e.setdefault("tristeza", 0.0)
     if st.get("emo_tick") == obs.tick:
         return e
     st["emo_tick"] = obs.tick
@@ -55,17 +59,27 @@ def atualizar_emocoes(persona, obs: Observation, st: dict) -> dict:
     e["raiva"] *= 0.93 + 0.05 * tr(t, "rancor")          # quem guarda rancor esfria devagar
     e["medo"] *= 0.95
     e["compaixao"] *= 0.9
+    e["tristeza"] *= 0.95
     e["medo_roubo"] *= 0.93
     e["confianca"] = 0.3 + (e["confianca"] - 0.3) * 0.97
     fome = s.get("fome", 0)
     e["raiva"] += 0.03 * fome * (0.5 + t["coragem"])
     apego = tr(t, "apego_familia")
+    r = st["rng"]
     if s.get("filhos_com_fome"):                          # ver o filho chorar de fome
-        e["raiva"] += 0.04 * s["filhos_com_fome"] * (0.4 + apego)
+        e["raiva"] += 0.04 * s["filhos_com_fome"] * (0.4 + apego) * r.random() * 2
         e["medo"] += 0.03 * s["filhos_com_fome"] * (0.4 + apego)
-    if s.get("perdas_recentes"):                          # luto recente
-        e["raiva"] += 0.015 * min(3, s["perdas_recentes"]) * (0.4 + tr(t, "rancor"))
-        e["medo"] += 0.01 * min(3, s["perdas_recentes"])
+        e["tristeza"] += 0.006 * s["filhos_com_fome"] * (0.4 + apego) * r.random() * 2
+    perdas = s.get("perdas_recentes", 0)
+    if perdas > st.get("perdas_vistas", 0):
+        # cada perda nova mexe com a pessoa de um jeito sorteado: há quem se revolte, quem se afunde na tristeza,
+        # quem sinta as duas coisas, quem siga em frente. Os traços só inclinam o sorteio.
+        for _ in range(perdas - st.get("perdas_vistas", 0)):
+            choque = 0.1 + 0.5 * apego * r.random()
+            lado = _clamp(r.random() + 0.3 * (tr(t, "rancor") - 0.5) + 0.3 * (tr(t, "agressividade") - 0.5))
+            e["raiva"] += choque * lado
+            e["tristeza"] += choque * (1 - lado)
+    st["perdas_vistas"] = perdas
     last = (obs.last_result or "").lower()
     if "portão" in last and "fechado" in last:
         e["raiva"] += 0.08 * (0.5 + t["coragem"])
@@ -206,6 +220,14 @@ def opcoes(persona, obs: Observation, st: dict) -> list[tuple[float, Intent, str
         add(0.1 + e["raiva"] * t["lideranca"] * 0.8,
             Intent(acao="acao_livre", texto=pool[r.randrange(len(pool))]), "liderar os outros")
 
+    # tristeza: recolher-se, não ir trabalhar, não fazer nada
+    if e["tristeza"] > 0.3:
+        add(0.1 + 0.9 * e["tristeza"], Intent(acao="esperar"), "sem forças para nada")
+    # luto que vira causa coletiva
+    if s.get("perdas_recentes") and others and e["raiva"] > 0.3 and t["sociabilidade"] > 0.4:
+        add(0.05 + e["raiva"] * t["sociabilidade"] * 0.7,
+            Intent(acao="acao_livre", texto=CAMPANHAS[r.randrange(len(CAMPANHAS))]), "ninguém mais pode morrer assim")
+
     out.append((ROTINA + 0.1 * t["cautela"], Intent(acao="esperar"), "rotina"))
     return out
 
@@ -229,5 +251,5 @@ def escolher(persona, obs: Observation, st: dict) -> Intent | None:
         st["plano"] = (it.acao, obs.tick + int(2 + 8 * persona.traits["coragem"]))
     e = st["emo"]
     it.pensamento = (f"{motivo[0].upper()}{motivo[1:]} (raiva {e['raiva']:.1f}, medo {e['medo']:.1f}, "
-                     f"compaixão {e['compaixao']:.1f}).")
+                     f"tristeza {e['tristeza']:.1f}, compaixão {e['compaixao']:.1f}).")
     return it

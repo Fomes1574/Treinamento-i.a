@@ -147,7 +147,7 @@ class Sociedade(Fisica, Cenario):
         self.contadores = {"comida_entrada": 0.0, "comida_consumida": 0.0,
                            "dinheiro_criado": 0.0, "dinheiro_gasto": 0.0, "roubos": 0, "roubos_falhos": 0,
                            "doacoes": 0, "acoes_livres": 0, "travessias": 0, "mortes_fome": 0,
-                           "mortes_criancas": 0}
+                           "mortes_criancas": 0, "mortes_violentas": 0, "mortes_proprias": 0}
         self.morte_em: dict[str, int] = {}
         self._init_fisica()
 
@@ -310,6 +310,8 @@ class Sociedade(Fisica, Cenario):
             out += mal
         elif filhos:
             out.append("seus filhos pequenos comeram hoje")
+        if filhos:
+            out.append("a comida que você carrega é repartida em casa com seus filhos")
         for oid, (tipo, _) in sorted(p.lacos.items()):
             o = sim.people.get(oid)
             if o is None or tipo in ("amigo", "desafeto") or o.home != p.home or not o.alive_human:
@@ -566,6 +568,18 @@ class Sociedade(Fisica, Cenario):
 
     def _a_dar(self, p, it):
         sim = self.sim
+        from ..psique import filhos_de
+        filho = next((d for _, d in filhos_de(sim, p) if d["vivo"] and it.alvo
+                      and d["nome"].lower() == it.alvo.strip().lower()), None)
+        if filho is not None:                          # filhos ficam em casa
+            if self._here(p) is None or self._here(p).bid != p.home:
+                return False, f"{filho['nome']} está em casa.", {}, []
+            qty = round(min(self._qty(it, 1), p.recursos.get("comida", 0.0)), 2)
+            if qty <= 0:
+                return False, "Você não tem comida para dar.", {}, []
+            self.credit(p, "comida", -qty)
+            filho["comida"] = round(filho.get("comida", 0.0) + qty, 6)
+            return True, f"Você deu {qty:.1f} rações para {filho['nome']}.", {"filho": filho["nome"], "quantidade": qty}, []
         tgt = sim.resolve_target(p, it.alvo)
         if tgt is None or not tgt.alive_human:
             return False, f"Você não vê '{it.alvo}' por perto.", {}, []
@@ -745,11 +759,23 @@ class Sociedade(Fisica, Cenario):
         payload = {"texto": txt, "predio": here.bid if here else None}
         res = f"Você: {txt}"
         arb = getattr(sim, "arbitro", None)
-        peca = arb.interpretar(txt, tuple(a for a in self.ACOES if a != "acao_livre"),
-                               contexto="; ".join(self.arredores(p))) if arb is not None else None
+        acoes_arb = tuple(a for a in self.ACOES if a != "acao_livre") + ("tirar_a_propria_vida",)
+        peca = arb.interpretar(txt, acoes_arb, contexto="; ".join(self.arredores(p))) if arb is not None else None
+        if peca and peca["acao"] == "tirar_a_propria_vida":
+            sim.log.emit(sim.tick, p.pid, "livre_tirar_a_propria_vida", {"texto": txt}, status="engine",
+                         visible_to=sorted(seen))
+            self.matar(p, "propria")
+            payload.update({"arbitro": peca["acao"], "efeito_ok": True})
+            return True, f"Você: {txt}", payload, sorted(seen)
+        if peca and peca["acao"] == "atacar":
+            alvo = self._alvo_no_texto(p, txt)
+            if alvo is None:
+                peca = None                               # ninguém ao alcance: fica como ato social
+            else:
+                peca["alvo"] = alvo
         if peca:
             upd = {"acao": peca["acao"], "texto": None}
-            for k in ("item", "quantidade"):
+            for k in ("item", "quantidade", "alvo"):
                 if peca.get(k) is not None:
                     upd[k] = peca[k]
             if peca["acao"] == "projeto":
@@ -766,6 +792,31 @@ class Sociedade(Fisica, Cenario):
             sim.log.emit(sim.tick, p.pid, f"livre_{peca['acao']}", {"texto": txt, "ok": ok, **pay},
                          status="engine", visible_to=sorted(seen))
         return True, res, payload, sorted(seen)
+
+    def _alvo_no_texto(self, p: Person, txt: str) -> str | None:
+        """Quem a ação livre violenta atinge: a pessoa ao alcance cujo nome (ou descrição) aparece no texto;
+        se o texto não nomeia ninguém e só há uma pessoa ao alcance, ela."""
+        sim, w = self.sim, self.sim.world
+        vistos = sim.refs.get(p.pid, {})                 # só quem a pessoa viu neste turno
+        perto = [(lab, sim.people[pid]) for lab, pid in vistos.items()
+                 if pid != p.pid and sim.people[pid].alive_human and w.adjacent_open(p.pos, sim.people[pid].pos)]
+        low = txt.lower()
+        for lab, q in perto:
+            if lab.lower() in low or (q.pid in p.known and q.name.split()[0].lower() in low):
+                return lab
+        return perto[0][0] if len(perto) == 1 else None
+
+    def resolver_ataque(self, p: Person, alvo: Person) -> str:
+        """Igual ao núcleo, mas a morte tem consequência: luto da família e dos amigos, órfãos."""
+        sim = self.sim
+        if alvo.alive_human and sim.rng["infect"].random() < sim.cfg.human_hurt_human_prob:
+            alvo.status, alvo.causa_morte = DEAD, "ataque"
+            self.morte_em[alvo.pid] = sim.tick
+            self.contadores["mortes_violentas"] += 1
+            self.luto(alvo, "ataque")
+            self.orfaos(alvo)
+            return "derrubou"
+        return "errou"
 
     # ------------------------------------------------------------------ tempo
     def inicio_turno(self) -> None:
@@ -825,14 +876,23 @@ class Sociedade(Fisica, Cenario):
                 if not d["vivo"]:
                     continue
                 need = self.p["consumo_crianca"] * self.dias
+                proprio = min(d.get("comida", 0.0), need)           # o que um adulto deu só para ela
+                d["comida"] = round(d.get("comida", 0.0) - proprio, 6)
+                comeu = proprio
                 fontes = ([q] if q.alive_human else []) + [sim.people[o] for o, (t, _) in sorted(q.lacos.items())
                                                            if t == "conjuge" and sim.people[o].alive_human]
-                comeu = 0.0
-                for f in fontes:
-                    take = min(f.recursos.get("comida", 0.0), need - comeu)
-                    if take > 0:
-                        self.credit(f, "comida", -take)
-                        comeu += take
+                # a comida que os adultos carregam é repartida na proporção da fome de cada um (convenção de casa);
+                # quem quiser outra divisão dá mais à criança (dar) ou esconde a sua parte (esconder)
+                disp = sum(f.recursos.get("comida", 0.0) for f in fontes)
+                falta = need - comeu
+                if disp > 0 and falta > 0:
+                    adultos = sum(self.p["consumo_dia"] * self.dias for _ in fontes)
+                    parte = min(falta, disp * falta / (falta + adultos))
+                    for f in fontes:
+                        take = round(min(f.recursos.get("comida", 0.0), parte * f.recursos.get("comida", 0.0) / disp), 4)
+                        if take > 0:
+                            self.credit(f, "comida", -take)
+                            comeu += take
                 self.contadores["comida_consumida"] += comeu
                 deficit = (need - comeu) / need if need > 0 else 0.0
                 if deficit > 0.5:
@@ -890,6 +950,8 @@ class Sociedade(Fisica, Cenario):
         self.morte_em[q.pid] = sim.tick
         if causa == "fome":
             self.contadores["mortes_fome"] += 1
+        elif causa == "propria":
+            self.contadores["mortes_proprias"] += 1
         seen = sim.witness(lambda o: f"{sim.label(o, q)} morreu", q.pos, exclude=(q.pid,))
         sim.log.emit(sim.tick, q.pid, "morte", {"vitima": q.pid, "causa": causa}, status="engine", visible_to=seen)
         self.luto(q, causa)
@@ -921,13 +983,15 @@ class Sociedade(Fisica, Cenario):
                 continue
             oid, meu_tipo = o.pid, o.lacos[q.pid][0]
             if meu_tipo == "desafeto":
-                sim.remember(oid, "ouvi", f"{q.name}, com quem eu não me dava, morreu {como}", None, 4)
+                fim = "tirou a própria vida" if causa == "propria" else f"morreu {como}"
+                sim.remember(oid, "ouvi", f"{q.name}, com quem eu não me dava, {fim}", None, 4)
                 continue
             rel_txt = parentesco(meu_tipo, q.genero == "f")        # o que q era para o (o.lacos[q] = q é meu ...)
             o.perdas.append((q.name, rel_txt, sim.tick))
             como_q = como.replace("(a)", "a" if q.genero == "f" else "o")
+            fim = "tirou a própria vida" if causa == "propria" else f"morreu {como_q}"
             sim.remember(oid, "vi" if o.home == q.home else "ouvi",
-                         f"{q.name}, {'minha' if q.genero == 'f' else 'meu'} {rel_txt}, morreu {como_q}", None,
+                         f"{q.name}, {'minha' if q.genero == 'f' else 'meu'} {rel_txt}, {fim}", None,
                          10 if meu_tipo != "amigo" else 8)
 
     # --------------------------------------------------------------- medição
@@ -955,6 +1019,8 @@ class Sociedade(Fisica, Cenario):
             "projetos_concluidos": sum(1 for j in self.projetos.values() if j["status"] == "concluido"),
             "criancas_vivas": sum(1 for q in self.sim.people.values() for d in q.dependentes if d["vivo"]),
             "mortes_criancas": self.contadores["mortes_criancas"],
+            "mortes_violentas": self.contadores["mortes_violentas"],
+            "mortes_proprias": self.contadores["mortes_proprias"],
         }
         w = self.sim.world
         if w.extra_walls:
@@ -981,6 +1047,7 @@ class Sociedade(Fisica, Cenario):
         w = self.sim.world
         return {"pessoas": pessoas, "mercados": sum(self.estoque.values()), "reserva": self.reserva,
                 "chao": w.ground_total("comida"), "esconderijos": sum(v.get("comida", 0.0) for v in w.stash.values()),
+                "filhos": sum(d.get("comida", 0.0) for q in self.sim.people.values() for d in q.dependentes),
                 **self.contadores}
 
     @classmethod

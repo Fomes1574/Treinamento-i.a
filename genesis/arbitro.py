@@ -18,7 +18,11 @@ Peças físicas genéricas (valem para qualquer cenário que tenha muros, portas
   pegar      pegar o que está no chão ou o que você escondeu aqui
   esconder   esconder comida ou dinheiro no lugar onde está
   vigiar     ficar de guarda: vê e pode impedir quem tenta quebrar, forçar ou roubar perto
+  atacar     agredir, ferir ou tentar matar alguém perto (o alvo sai do nome escrito no texto)
+  tirar_a_propria_vida   a pessoa encerra a própria vida
   dar, roubar, trabalhar, comprar, vender, projeto: as ações econômicas e coletivas
+
+O árbitro não julga nem bloqueia: só diz que peça física o texto é. Qualquer escolha é possível.
 """
 from __future__ import annotations
 
@@ -28,7 +32,7 @@ import re
 import unicodedata
 
 PECAS = ("danificar", "reforcar", "consertar", "arremessar", "pegar", "esconder", "vigiar",
-         "dar", "roubar", "projeto")
+         "dar", "roubar", "projeto", "atacar", "tirar_a_propria_vida")
 
 AJUDA_PECAS = {
     "danificar": "quebrar, cavar ou abrir buraco num muro; forçar portão ou porta ao alcance",
@@ -41,6 +45,8 @@ AJUDA_PECAS = {
     "dar": "entregar algo a alguém perto",
     "roubar": "pegar algo de alguém ou de um lugar sem permissão",
     "projeto": "começar uma obra ou empreendimento coletivo duradouro",
+    "atacar": "agredir, ferir ou tentar matar uma pessoa perto",
+    "tirar_a_propria_vida": "a própria pessoa encerra a sua vida",
     "nenhum": "não muda nada físico (fala, oração, protesto, música, gesto...)",
 }
 
@@ -67,6 +73,11 @@ def _item(t: str) -> str | None:
 
 # (peça, padrão) na ordem de prioridade: o primeiro que casar vence
 REGRAS = [
+    ("tirar_a_propria_vida", r"\b(me mato|me matar|tiro a (minha )?propria vida|tirar a (minha )?propria vida|"
+                             r"acabo com a minha vida|acabar com a minha vida|suicid\w*)"),
+    ("atacar", r"\b(ataco|atacar|atacamos|esfaqueio|esfaquear|mato|matar|matamos|espanco|espancar|agrido|agredir|"
+               r"estrangulo|estrangular|enforco|enforcar|apunhalo|degolo|bato n[ao]|bater n[ao]|dou um soco|"
+               r"linch\w*|executo|executar)\b"),
     ("consertar", r"\b(conserto|consertar|consertamos|tapo|tapar|tapamos|remendo|remendar|fecho o buraco|fechar o buraco|reparo|reparar)"),
     ("reforcar", r"\b(reforc\w*|aumento|aumentar|aumentamos|levanto|levantar|elevo|elevar|ergo|erguer|subo o muro|subir o muro|"
                  r"blindo|blindar|arame farpado|cerca eletrica|caco de vidro|mais alto)"),

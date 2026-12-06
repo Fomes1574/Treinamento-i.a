@@ -67,9 +67,11 @@ Vale para todos os cenários. Nos de sociedade (`DEPENDENTES = True`) também h�
   numa fase difícil, e alguém muito egoísta pode nunca ter feito nada de grave.
 - **Família:** quem mora na mesma casa vira cônjuge, pais, filhos ou irmãos. Amigos e desafetos saem dos
   conhecidos. O rancor pode ser de um lado só.
-- **Filhos pequenos** (0 a 7 anos) não andam pelo mapa. Comem primeiro, da comida do responsável e depois do
-  cônjuge (`consumo_crianca` por dia), adoecem mais rápido e podem morrer de fome (`mortes_criancas`). Se o
-  responsável morre, eles passam ao cônjuge ou a um parente; sem ninguém, ficam sem quem os alimente.
+- **Filhos pequenos** (0 a 7 anos) não andam pelo mapa. Comem `consumo_crianca` por dia, adoecem mais rápido e
+  podem morrer de fome (`mortes_criancas`). A comida que os adultos da casa carregam é repartida na proporção da
+  fome de cada um, e a pessoa sabe disso. Quem quiser outra divisão escolhe: `dar` com o nome do filho (em casa)
+  separa comida só para ele; `esconder` tira a sua parte da partilha. Se o responsável morre, os filhos passam ao
+  cônjuge ou a um parente; sem ninguém, ficam sem quem os alimente.
 - **O que a pessoa vive** (só o que perceberia):
   - a sensação no corpo conforme os dias de fome;
   - "Eloá (sua filha, 1 ano) chora de fome há 7 dias";
@@ -83,6 +85,20 @@ Vale para todos os cenários. Nos de sociedade (`DEPENDENTES = True`) também h�
 - **Memória:** 10 lembranças por turno nos cenários de sociedade, sem repetir a mesma frase.
 - **Reflexão** (só com LLM): a cada `--reflexao-dias` (padrão 7), o modelo relê as lembranças do habitante e
   escreve até 3 conclusões, que voltam como lembranças "pensei". A instrução não sugere nenhuma conclusão.
+
+### Liberdade: o motor permite, nunca obriga
+
+O motor decide os fatos (fome, morte, quem viu o quê), nunca o que a pessoa faz com eles. Quem perdeu os filhos
+pode se revoltar, fazer campanha, atacar alguém, tirar a própria vida ou ficar triste e nunca fazer nada de mais.
+
+- **Ação livre sem filtro:** o árbitro só classifica o texto em peça física, sem julgar. Inclui `atacar` (o alvo é
+  quem a pessoa viu e nomeou, ao alcance) e `tirar_a_propria_vida`. A morte por ataque gera luto, órfãos e
+  `mortes_violentas`; a outra, luto e `mortes_proprias`. Nada disso aparece como sugestão no prompt.
+- **Com LLM, só o modelo escolhe atos.** Entre uma chamada e outra, a rotina só pode trabalhar, andar, comprar,
+  vender, pegar ou esperar. Se ela "quisesse" roubar, dar, quebrar ou protestar, a decisão vai para o modelo.
+- **No mock**, cada perda mexe com a pessoa de um jeito sorteado: mais raiva, mais tristeza, as duas ou quase
+  nada. Os traços só inclinam o sorteio. A tristeza pode levar a ficar parado; a raiva, a protestar ou quebrar.
+  O mock não atenta contra a própria vida nem ataca pessoas: esses atos ficam para o modelo, via ação livre.
 
 ## Física genérica: o mundo pode ser mudado por quem vive nele
 

@@ -175,6 +175,9 @@ def make_client(spec: str):
 PROMPT_VERSION = 3          # surto
 PROMPT_VERSION_GERAL = 3    # demais cenários
 REFLEXAO_VERSION = 1
+# O que a rotina (mock) pode fazer no lugar do modelo entre uma chamada e outra. Qualquer outro ato
+# (roubar, quebrar, dar, atacar, protestar...) é escolha da pessoa e por isso passa pelo modelo.
+ROTINA_PERMITIDA = {"trabalhar", "ir_para", "mover", "esperar", "comprar", "vender", "pegar"}
 
 REFLEXAO_TEMPLATE = """{persona}
 {enquadramento}
@@ -269,7 +272,16 @@ class LLMBrain:
             recusado = any(k in obs.last_result for k in ("trancada", "não conhece", "Não há caminho", "não é possível"))
             if plan and plan.acao == "ir_para" and obs.inside != plan.destino and not recusado:
                 return self._fallback(persona, obs, "plano")
-            return self._fallback(persona, obs, "rotina")
+            it = self._fallback(persona, obs, "rotina")
+            if obs.cenario == "surto" or it.acao in ROTINA_PERMITIDA:
+                return it
+            # a rotina queria um ato que não é rotina: quem decide é a pessoa (o modelo), se houver orçamento
+            self.stats["rotina"] -= 1
+            day = obs.tick // max(1, obs.turnos_por_dia)
+            if self.calls_today.get((pid, day), 0) >= self.max_calls_per_day:
+                self.stats["rotina"] += 1
+                return Intent(acao="esperar", pensamento="(sem decisão do modelo neste turno)",
+                              perigo=self.last_danger.get(pid))
         system, schema, version = self.system_prompt(persona, obs)
         prompt = render(obs, "")
         seed = (self.seed * 1_000_003 + obs.tick * 131 + zlib.crc32(pid.encode())) % 2**31

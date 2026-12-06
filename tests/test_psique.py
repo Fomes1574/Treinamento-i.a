@@ -185,3 +185,95 @@ def test_mock_nao_reflete():
     sim = make(humans=10, ticks=20)
     sim.run()
     assert not sim.log.events("reflexao")
+
+
+# ---------------------------------------------------------------- liberdade: o motor permite, nunca obriga
+def test_arbitro_reconhece_violencia_e_fim_da_propria_vida():
+    from genesis.arbitro import ArbitroRegras
+    a = ArbitroRegras()
+    assert a.interpretar("pego a faca e esfaqueio o Vítor")["acao"] == "atacar"
+    assert a.interpretar("não aguento mais, vou tirar a minha própria vida")["acao"] == "tirar_a_propria_vida"
+    assert a.interpretar("fico em casa chorando o dia todo") is None          # tristeza é ato social
+
+
+def _acao_livre(sim, p, texto):
+    from genesis.intent import Intent
+    return sim.apply(p, Intent(acao="acao_livre", texto=texto))
+
+
+def test_tirar_a_propria_vida_e_possivel_e_a_familia_sente():
+    sim = make(humans=40, ticks=0)
+    p = next(q for q in sim.people.values() if any(t in ("conjuge", "filho", "pai") for t, _ in q.lacos.values()))
+    parente = next(o for o, (t, _) in p.lacos.items() if t in ("conjuge", "filho", "pai"))
+    ok, *_ = _acao_livre(sim, p, "não aguento mais e tiro a minha própria vida")
+    assert ok and not p.alive_human and p.causa_morte == "propria"
+    assert sim.cenario.contadores["mortes_proprias"] == 1
+    assert any("tirou a própria vida" in m.text for m in sim.memories[parente])
+
+
+def test_ataque_livre_pode_matar_e_gera_luto():
+    sim = make(humans=40, ticks=0)
+    sim.cfg.human_hurt_human_prob = 1.0
+    w = sim.world
+    for p in sorted(sim.acting_humans(), key=lambda q: q.pid):
+        perto = [q for q in sim.acting_humans() if q.pid != p.pid and w.adjacent_open(p.pos, q.pos) and q.lacos]
+        if perto:
+            alvo = perto[0]
+            break
+    else:
+        import pytest
+        pytest.skip("ninguém lado a lado nesta semente")
+    sim.perceive(p)
+    nome = sim.label(p, alvo)
+    ok, res, *_ = _acao_livre(sim, p, f"pego uma pedra e mato {nome}")
+    assert ok and not alvo.alive_human and alvo.causa_morte == "ataque"
+    assert sim.cenario.contadores["mortes_violentas"] == 1
+    amado = next((o for o in sim.people.values() if alvo.pid in o.lacos and o.alive_human
+                  and o.lacos[alvo.pid][0] != "desafeto"), None)
+    if amado:
+        assert any("assassinad" in m.text for m in sim.memories[amado.pid])
+
+
+def test_adulto_escolhe_quanto_da_ao_filho():
+    from genesis.intent import Intent
+    sim = make(humans=30, ticks=0)
+    pai = next(p for p in sim.people.values() if p.dependentes)
+    pai.pos = sim.world.buildings[pai.home].interior()[0]
+    filho = pai.dependentes[0]
+    fora = next(q for q in sim.people.values() if q.dependentes and q is not pai)
+    fora.pos = (0, 0)
+    assert not sim.apply(fora, Intent(acao="dar", alvo=fora.dependentes[0]["nome"], item="comida", quantidade=1))[0]
+    ok, *_ = sim.apply(pai, Intent(acao="dar", alvo=filho["nome"], item="comida", quantidade=3))
+    assert ok and filho["comida"] == 3
+    pai.recursos["comida"] = 0.0
+    sim.cenario.alimentar_filhos()
+    assert filho["fome"] == 0 and filho["comida"] < 3        # comeu do que recebeu
+
+
+def test_luto_nao_tem_reacao_unica():
+    """A mesma perda: uns se revoltam, outros se afundam na tristeza."""
+    from genesis.brains import Persona
+    from genesis.brains.livre_arbitrio import atualizar_emocoes
+    from genesis.perception import Observation
+    lados = []
+    for i in range(60):
+        st = {"rng": random.Random(i)}
+        t = {k: 0.5 for k in ("coragem", "cautela", "sociabilidade", "lideranca", "ceticismo", *TRACOS_NOVOS)}
+        per = Persona(f"h{i}", "X", 30, "padeiro", "b01", None, t)
+        obs = Observation(tick=1, time_text="", place="casa", is_night=False, inside=None, door_note=None, can_lock=False,
+                          self_state=[], visible=[], heard=[], witnessed=[],
+                          memories=[], status={"perdas_recentes": 1})
+        e = atualizar_emocoes(per, obs, st)
+        lados.append(e["raiva"] - e["tristeza"])
+    assert any(x > 0.1 for x in lados) and any(x < -0.1 for x in lados)
+
+
+def test_rotina_nunca_escolhe_atos_pela_pessoa():
+    """Com LLM, só o modelo escolhe roubar, quebrar, dar, atacar...; a rotina só trabalha, anda, compra e espera."""
+    from genesis.brains.llm import ROTINA_PERMITIDA, LLMBrain
+    log = EventLog()
+    brain = LLMBrain(Pensador(), log, seed=2, every=30, max_calls_per_day=2)
+    sim = Simulation(Scenario(seed=2, cenario="muro", condition="fechados", n_humans=20, ticks=40), brain, log)
+    sim.run()
+    rot = [e for e in log.events() if e["payload"].get("origem") == "rotina"]
+    assert rot and all(e["type"] in ROTINA_PERMITIDA for e in rot)

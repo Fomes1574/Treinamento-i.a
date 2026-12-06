@@ -35,7 +35,8 @@ def digest(sim) -> str:
 def total_comida(sim) -> float:
     c, w = sim.cenario, sim.world
     return (sum(p.recursos.get("comida", 0.0) for p in sim.people.values()) + sum(c.estoque.values()) + c.reserva
-            + w.ground_total("comida") + sum(v.get("comida", 0.0) for v in w.stash.values()))
+            + w.ground_total("comida") + sum(v.get("comida", 0.0) for v in w.stash.values())
+            + sum(d.get("comida", 0.0) for p in sim.people.values() for d in p.dependentes))
 
 
 ALL = catalogo_ids()
