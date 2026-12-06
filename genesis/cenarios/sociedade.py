@@ -55,6 +55,9 @@ class Sociedade(Fisica, Cenario):
     LLM_A_CADA = 7
     ACOES = ACOES_SOCIEDADE
     RNG_EXTRA = ("economia",)
+    DEPENDENTES = True
+    MEMORIAS_POR_TURNO = 10
+    MEMORIAS_UNICAS = True
     INDICADORES_DESTAQUE = ("preco_comida", "comida_media", "famintos")
     CAMPOS_PESSOA = ("comida", "dinheiro", "saude")
     MERCADOS = ("Padaria São Jorge", "Mercearia Central")
@@ -70,6 +73,8 @@ class Sociedade(Fisica, Cenario):
     )
 
     PARAMS = {
+        "fracao_sombria": 0.0,
+        "consumo_crianca": 0.6,
         **Cenario.PARAMS,
         "passos_por_turno": 400,
         "comida_inicial": 10.0,
@@ -97,6 +102,8 @@ class Sociedade(Fisica, Cenario):
         **PARAMS_FISICA,
     }
     PARAMS_AJUDA = {
+        "consumo_crianca": "rações por dia de cada filho pequeno (sai da comida dos pais)",
+        "fracao_sombria": "fração extra de pessoas sem culpa e sem empatia (0 = só a cauda natural, quase ninguém)",
         "passos_por_turno": "células andadas por turno (grande = chega no destino no mesmo dia)",
         "comida_inicial": "rações que cada pessoa tem no início (1 ração = 1 dia)",
         "dinheiro_inicial": "dinheiro inicial por pessoa (R$)",
@@ -139,7 +146,8 @@ class Sociedade(Fisica, Cenario):
         self.preco_ano_passado = 0.0
         self.contadores = {"comida_entrada": 0.0, "comida_consumida": 0.0,
                            "dinheiro_criado": 0.0, "dinheiro_gasto": 0.0, "roubos": 0, "roubos_falhos": 0,
-                           "doacoes": 0, "acoes_livres": 0, "travessias": 0, "mortes_fome": 0}
+                           "doacoes": 0, "acoes_livres": 0, "travessias": 0, "mortes_fome": 0,
+                           "mortes_criancas": 0}
         self.morte_em: dict[str, int] = {}
         self._init_fisica()
 
@@ -277,11 +285,40 @@ class Sociedade(Fisica, Cenario):
         dias = c / max(self.p["consumo_dia"], 1e-9)
         out = [f"você tem {c:.1f} rações de comida (dá para {dias:.0f} dias) e {brl(d)}"]
         if p.fome:
-            out.append(f"está com fome há {p.fome} dias")
+            sens = ("o estômago ronca o tempo todo" if p.fome <= 2 else "dor de estômago e tontura" if p.fome <= 5
+                    else "as mãos tremem e você mal consegue pensar direito")
+            out.append(f"está com fome há {'1 dia' if p.fome == 1 else f'{p.fome} dias'} ({sens})")
         if p.saude < 0.4:
             out.append("está muito fraco(a) e doente")
         elif p.saude < 0.75:
             out.append("está fraco(a)")
+        return out + self.estado_familia(p)
+
+    def estado_familia(self, p: Person) -> list[str]:
+        """O que a pessoa vê em casa: filhos pequenos, parentes que moram com ela, quem ela perdeu."""
+        from ..psique import dias_txt, filhos_de, idade_txt, parentesco
+        sim, out = self.sim, []
+        filhos = [d for _, d in filhos_de(sim, p) if d["vivo"]]
+        mal = []
+        for d in filhos:
+            rel = "sua filha" if d["genero"] == "f" else "seu filho"
+            if d["saude"] < 0.4:
+                mal.append(f"{d['nome']} ({rel}, {idade_txt(d['idade'])}) está muito {'fraca' if d['genero'] == 'f' else 'fraco'} e doente de fome")
+            elif d["fome"] > 0:
+                mal.append(f"{d['nome']} ({rel}, {idade_txt(d['idade'])}) chora de fome há {dias_txt(d['fome'])}")
+        if mal:
+            out += mal
+        elif filhos:
+            out.append("seus filhos pequenos comeram hoje")
+        for oid, (tipo, _) in sorted(p.lacos.items()):
+            o = sim.people.get(oid)
+            if o is None or tipo in ("amigo", "desafeto") or o.home != p.home or not o.alive_human:
+                continue
+            if o.fome > 0:
+                out.append(f"{o.name} ({parentesco(tipo, o.genero == 'f')}, mora com você) está com fome há {dias_txt(o.fome)}")
+        if p.perdas:
+            out.append("você perdeu: " + "; ".join(
+                f"{nome} ({rel}), há {dias_txt(max(0, round((sim.tick - t) * self.dias)))}" for nome, rel, t in p.perdas[-4:]))
         return out
 
     def completar_obs(self, p: Person, obs) -> None:
@@ -292,6 +329,22 @@ class Sociedade(Fisica, Cenario):
         obs.world_facts = self.fatos_publicos()
         obs.surroundings = self.arredores(p)
         w = sim.world
+        from ..psique import filhos_de
+        filhos = [d for _, d in filhos_de(sim, p) if d["vivo"]]
+        obs.status["filhos"] = len(filhos)
+        obs.status["filhos_com_fome"] = sum(1 for d in filhos if d["fome"] > 0)
+        obs.status["filhos_fracos"] = sum(1 for d in filhos if d["saude"] < 0.5)
+        obs.status["consumo_dia"] = round(self.p["consumo_dia"] + self.p["consumo_crianca"] * len(filhos), 2)
+        obs.status["perdas_recentes"] = sum(1 for _, _, t in p.perdas if (sim.tick - t) * self.dias <= 30)
+        if obs.status["filhos_com_fome"] and any(d["fome"] == 1 for d in filhos):
+            obs.salience = 1.0
+        here0 = w.building_of(p.pos)
+        for b in self.mercados():
+            if (here0 is None or here0.bid != b.bid) and self.mercado_aberto(b.bid) and self.estoque.get(b.bid, 0) > 5 \
+                    and w.dist(p.pos, b.door) <= 8:
+                cheiro = "pão quente" if "Padaria" in b.name else "comida"
+                lado = " do outro lado do muro" if w.extra_walls and not w.line_of_sight(p.pos, b.door) else ""
+                obs.surroundings = obs.surroundings + [f"Vem cheiro de {cheiro} da {b.name}{lado}."]
         if w.extra_walls:
             obs.status["muro_ao_lado"] = bool(w.wall_cells_near(p.pos, 1))
             obs.status["buraco_ao_lado"] = bool(w.wall_cells_near(p.pos, 1, holes=True))
@@ -345,17 +398,42 @@ class Sociedade(Fisica, Cenario):
         if w.extra_walls and ("muro" in dest or "buraco" in dest):
             return self._ir_ao_muro(p, "buraco" in dest)
         desconhecidos = w.holes - self.conhece_buraco.get(p.pid, set())
-        if not desconhecidos:
+        if not desconhecidos and not w.gates:
             return None
+        return self._ir_para_mascarado(p, it, desconhecidos)
+
+    def _ir_para_mascarado(self, p, it, desconhecidos):
+        sim, w = self.sim, self.sim.world
+        if not desconhecidos:
+            self._em_rota = True
+            try:
+                res = sim.apply(p, it)
+            finally:
+                self._em_rota = False
+            return self._registrar_barrado(p, res)
         self._em_rota = True
         w.walls |= desconhecidos
         w._walls_changed()
         try:
-            return sim.apply(p, it)
+            res = sim.apply(p, it)
         finally:
             w.walls -= desconhecidos
             w._walls_changed()
             self._em_rota = False
+        return self._registrar_barrado(p, res)
+
+    def _registrar_barrado(self, p, res):
+        sim = self.sim
+        if res and len(res) > 2 and isinstance(res[2], dict) and res[2].get("bloqueado"):
+            g = sim.world.gates.get(res[2].get("portao"))
+            nome = g.name if g else "portão"
+            passam = [q for q in sim.acting_humans() if q.pid != p.pid and g and sim.world.dist(q.pos, g.pos) <= 6
+                      and q.pid in g.key_holders and sim.can_see(p, q, sim.cfg.sight_day)]
+            txt = f"fui {'barrada' if p.genero == 'f' else 'barrado'} no {nome}" + (f"; {sim.label(p, passam[0])} tem autorização e passa" if passam else "")
+            mem = sim.memories[p.pid]
+            if not mem or mem[-1].text != txt:
+                sim.remember(p.pid, "vi", txt, None, 6)
+        return res
 
     def _ir_ao_muro(self, p: Person, buraco: bool):
         sim, w = self.sim, self.sim.world
@@ -740,8 +818,56 @@ class Sociedade(Fisica, Cenario):
                 self.credit(q, "dinheiro", pay)
                 self.contadores["dinheiro_criado"] += pay
 
+    def alimentar_filhos(self) -> None:
+        sim = self.sim
+        for q in sorted(sim.people.values(), key=lambda x: x.pid):
+            for d in q.dependentes:
+                if not d["vivo"]:
+                    continue
+                need = self.p["consumo_crianca"] * self.dias
+                fontes = ([q] if q.alive_human else []) + [sim.people[o] for o, (t, _) in sorted(q.lacos.items())
+                                                           if t == "conjuge" and sim.people[o].alive_human]
+                comeu = 0.0
+                for f in fontes:
+                    take = min(f.recursos.get("comida", 0.0), need - comeu)
+                    if take > 0:
+                        self.credit(f, "comida", -take)
+                        comeu += take
+                self.contadores["comida_consumida"] += comeu
+                deficit = (need - comeu) / need if need > 0 else 0.0
+                if deficit > 0.5:
+                    d["fome"] += max(1, round(self.dias))
+                elif deficit <= 0.01:
+                    d["fome"] = 0
+                d["saude"] = round(max(0.0, min(1.0, d["saude"] - 1.3 * self.p["perda_saude_fome"] * self.dias * deficit
+                                                + (self.p["recuperacao_saude"] * self.dias if deficit <= 0.01 else 0.0))), 4)
+                if d["saude"] <= 0:
+                    d["vivo"] = False
+                    self.contadores["mortes_criancas"] += 1
+                    rel = "filha" if d["genero"] == "f" else "filho"
+                    pais = [q] + [sim.people[o] for o, (t, _) in sorted(q.lacos.items()) if t == "conjuge"]
+                    for pai in pais:
+                        if pai.alive_human:
+                            pai.perdas.append((d["nome"], rel, sim.tick))
+                            sim.remember(pai.pid, "vi", f"{'minha filha' if d['genero'] == 'f' else 'meu filho'} "
+                                                        f"{d['nome']}, de {d['idade']} anos, morreu de fome", None, 10)
+                            sim.pending_witnessed.setdefault(pai.pid, []).append(
+                                f"{d['nome']}, {'sua filha' if d['genero'] == 'f' else 'seu filho'}, morreu de fome nos seus braços")
+                    self._luto_amigos(q, f"{d['nome']}, {rel} de {q.name}, morreu de fome")
+                    sim.log.emit(sim.tick, q.pid, "morte_crianca", {"responsavel": q.pid, "nome": d["nome"],
+                                                                     "idade": d["idade"], "causa": "fome"},
+                                 status="engine", visible_to=[x.pid for x in pais])
+
+    def _luto_amigos(self, q: Person, texto: str) -> None:
+        sim = self.sim
+        for oid, (tipo, _) in sorted(q.lacos.items()):
+            o = sim.people.get(oid)
+            if o is not None and o.alive_human and tipo == "amigo":
+                sim.remember(oid, "ouvi", texto, None, 7)
+
     def progresso(self) -> None:
         sim, t = self.sim, self.sim.tick
+        self.alimentar_filhos()
         need_day = self.p["consumo_dia"]
         for q in sorted(self.vivos(), key=lambda x: x.pid):
             need = need_day * self.dias
@@ -766,6 +892,43 @@ class Sociedade(Fisica, Cenario):
             self.contadores["mortes_fome"] += 1
         seen = sim.witness(lambda o: f"{sim.label(o, q)} morreu", q.pos, exclude=(q.pid,))
         sim.log.emit(sim.tick, q.pid, "morte", {"vitima": q.pid, "causa": causa}, status="engine", visible_to=seen)
+        self.luto(q, causa)
+        self.orfaos(q)
+
+    def orfaos(self, q: Person) -> None:
+        """Filhos de quem morreu passam ao cônjuge ou a um parente da casa; sem ninguém, ficam sem quem os alimente."""
+        sim = self.sim
+        vivos = [d for d in q.dependentes if d["vivo"]]
+        if not vivos:
+            return
+        if any(t == "conjuge" and sim.people[o].alive_human for o, (t, _) in q.lacos.items()):
+            return                                        # o cônjuge já alimenta (alimentar_filhos)
+        fam = [sim.people[o] for o, (t, _) in sorted(q.lacos.items())
+               if t in ("pai", "filho", "irmao") and sim.people[o].alive_human and sim.people[o].age >= 16]
+        if fam:
+            novo = max(fam, key=lambda o: (o.home == q.home, o.traits.get("apego_familia", 0.5), o.pid))
+            novo.dependentes.extend(vivos)
+            q.dependentes = [d for d in q.dependentes if not d["vivo"]]
+            nomes = " e ".join(d["nome"] for d in vivos)
+            sim.remember(novo.pid, "fiz", f"fiquei com {nomes}, {'a filha' if len(vivos) == 1 and vivos[0]['genero'] == 'f' else 'os filhos' if len(vivos) > 1 else 'o filho'} de {q.name}", None, 8)
+    def luto(self, q: Person, causa: str) -> None:
+        """Quem amava a pessoa fica sabendo (a família na hora; amigos também). Lembrança forte e duradoura."""
+        from ..psique import parentesco
+        sim = self.sim
+        como = {"fome": "de fome", "ataque": "assassinado(a)", "meteoro": "no impacto"}.get(causa, f"({causa})")
+        for o in sorted(sim.people.values(), key=lambda x: x.pid):
+            if o.pid == q.pid or not o.alive_human or q.pid not in o.lacos:
+                continue
+            oid, meu_tipo = o.pid, o.lacos[q.pid][0]
+            if meu_tipo == "desafeto":
+                sim.remember(oid, "ouvi", f"{q.name}, com quem eu não me dava, morreu {como}", None, 4)
+                continue
+            rel_txt = parentesco(meu_tipo, q.genero == "f")        # o que q era para o (o.lacos[q] = q é meu ...)
+            o.perdas.append((q.name, rel_txt, sim.tick))
+            como_q = como.replace("(a)", "a" if q.genero == "f" else "o")
+            sim.remember(oid, "vi" if o.home == q.home else "ouvi",
+                         f"{q.name}, {'minha' if q.genero == 'f' else 'meu'} {rel_txt}, morreu {como_q}", None,
+                         10 if meu_tipo != "amigo" else 8)
 
     # --------------------------------------------------------------- medição
     def indicadores(self) -> dict:
@@ -790,6 +953,8 @@ class Sociedade(Fisica, Cenario):
             "doacoes": self.contadores["doacoes"],
             "acoes_livres": self.contadores["acoes_livres"],
             "projetos_concluidos": sum(1 for j in self.projetos.values() if j["status"] == "concluido"),
+            "criancas_vivas": sum(1 for q in self.sim.people.values() for d in q.dependentes if d["vivo"]),
+            "mortes_criancas": self.contadores["mortes_criancas"],
         }
         w = self.sim.world
         if w.extra_walls:
@@ -1138,4 +1303,8 @@ class Muro(Sociedade):
             if prev is not None and prev != lado:
                 self.contadores["travessias"] += 1
                 self.sim.log.emit(self.sim.tick, q.pid, "travessia", {"para": lado}, status="engine")
+                if q.recursos.get("comida", 0.0) >= 15:      # quem está do lado de fora vê a fartura passar
+                    sim = self.sim
+                    sim.witness(lambda o: f"{sim.label(o, q)} passou pelo portão carregando sacolas cheias de comida",
+                                q.pos, exclude=(q.pid,))
             self.lado[q.pid] = lado

@@ -8,7 +8,7 @@ comportamento realmente inesperado (texto novo, planos longos) deve vir do LLM.
 from __future__ import annotations
 
 from ..intent import Intent
-from .livre_arbitrio import atualizar_emocoes, escolher
+from .livre_arbitrio import _clamp, atualizar_emocoes, escolher, tr
 from ..perception import Observation
 
 COMPLAINTS = ("Os preços não param de subir!", "Assim não dá para viver!", "Alguém tem comida para dividir?")
@@ -37,6 +37,7 @@ def decidir(persona, obs: Observation, st: dict, regras: tuple[str, ...]) -> Int
     # 2) comida acabando (sobreviver vem antes de tudo)
     if dias_comida < 3 and s.get("chao_perto", 0) > 0 and "pegar" in (obs.acoes or ()):
         return Intent(acao="pegar", pensamento="Tem comida no chão, vou pegar.")
+    filhos_fome = s.get("filhos_com_fome", 0)
     if dias_comida < 3:
         failed = st.setdefault("mercado_falhou", {})
         if any(k in last for k in ("Acabou", "fechado", "Não há caminho", "não tem dinheiro")) and st.get("mercado"):
@@ -54,7 +55,11 @@ def decidir(persona, obs: Observation, st: dict, regras: tuple[str, ...]) -> Int
                 if obs.inside != dest:
                     st["mercado"] = dest
                     return Intent(acao="ir_para", destino=dest, pensamento="Vou comprar comida.")
-        desperate = hungry >= 2 or dias_comida < 0.5
+        desperate = hungry >= 2 or dias_comida < 0.5 or filhos_fome > 0
+        # disposição a tomar à força: traços e situação somam; nada é garantido nem proibido
+        tomar = _clamp(0.15 + 0.6 * (1 - t["cautela"]) * t["coragem"] + 0.5 * (0.5 - tr(t, "honestidade"))
+                       + 0.3 * (0.5 - tr(t, "empatia")) + 0.15 * min(hungry, 6) / 6
+                       + (0.35 * tr(t, "apego_familia") if filhos_fome else 0.0))
         if portao:
             livre = escolher(persona, obs, st)        # no portão fechado, com fome: e agora?
             if livre is not None:
@@ -64,9 +69,9 @@ def decidir(persona, obs: Observation, st: dict, regras: tuple[str, ...]) -> Int
             if r.random() < 0.5:
                 return Intent(acao="gritar", texto="Abram o portão! Precisamos comprar comida!",
                               pensamento="Alguém precisa abrir.")
-        if desperate and others and (1 - t["cautela"]) * t["coragem"] > 0.3 and r.random() < 0.35:
+        if desperate and others and r.random() < 0.45 * tomar:
             return Intent(acao="roubar", alvo=others[0].ref, item="comida", pensamento="Não tenho escolha.")
-        if desperate and obs.market and r.random() < 0.3 * (1 - t["cautela"]):
+        if desperate and obs.market and r.random() < 0.4 * tomar:
             return Intent(acao="roubar", item="comida", quantidade=3, pensamento="Vou pegar sem pagar.")
         if desperate and others and r.random() < 0.6:
             return Intent(acao="falar", alvo=others[0].ref, texto="Você pode me dar um pouco de comida? Estou com fome.",
@@ -107,7 +112,9 @@ def decidir(persona, obs: Observation, st: dict, regras: tuple[str, ...]) -> Int
 
     # 4) generosidade
     famintos = [v for v in others if "fome" in v.description]
-    if famintos and dias_comida > 15 and r.random() < 0.15 + 0.5 * t["sociabilidade"]:
+    p_dar = 0.15 + 0.5 * t["sociabilidade"] + 0.5 * (tr(t, "empatia") - 0.5) - 0.4 * (tr(t, "desprezo_classe") - 0.5) \
+        - 0.3 * (tr(t, "egoismo") - 0.5)
+    if famintos and dias_comida > 15 and r.random() < p_dar:
         return Intent(acao="dar", alvo=famintos[0].ref, item="comida", quantidade=3.0,
                       pensamento=f"{famintos[0].ref} está passando fome.")
 

@@ -89,9 +89,13 @@ class Observation:
         return out
 
 
-def retrieve(memories: list[Memory], now: int, k: int = 5) -> list[Memory]:
-    """Recência x importância (versão simples do memory stream de Park et al.)."""
+def retrieve(memories: list[Memory], now: int, k: int = 5, unicas: bool = False) -> list[Memory]:
+    """Recência x importância (versão simples do memory stream de Park et al.).
+    unicas: a mesma frase entra uma vez só (a mais recente), para não empurrar as outras lembranças para fora."""
     scored = sorted(memories, key=lambda m: (-(m.importance * (0.99 ** (now - m.tick))), -m.tick))
+    if unicas:
+        vistos: set[str] = set()
+        scored = [m for m in scored if not (m.text in vistos or vistos.add(m.text))]
     return sorted(scored[:k], key=lambda m: m.tick)
 
 

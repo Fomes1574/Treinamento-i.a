@@ -52,6 +52,12 @@ class Person:
     fome: int = 0                  # dias seguidos sem comer o suficiente
     distrito: str | None = None
     causa_morte: str | None = None
+    # psique (genesis/psique.py): quem a pessoa é, de onde veio, quem ama
+    genero: str = "m"
+    passado: list[str] = field(default_factory=list)
+    lacos: dict[str, tuple[str, float]] = field(default_factory=dict)   # pid -> (conjuge|filho|pai|irmao|amigo|desafeto, força)
+    dependentes: list[dict] = field(default_factory=list)              # filhos pequenos (fora do mapa)
+    perdas: list[tuple[str, str, int]] = field(default_factory=list)  # (nome, parentesco, tick)
 
     @property
     def acts(self) -> bool:

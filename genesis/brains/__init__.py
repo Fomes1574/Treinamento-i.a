@@ -20,8 +20,14 @@ class Persona:
     home: str            # nome da casa
     workplace: str | None
     traits: dict
+    retrato: str = ""     # psique completa (disposição, passado, família); vazio = descrição antiga
+    profissao: str = ""   # profissão no gênero da pessoa (job continua a chave interna)
 
     def describe(self) -> str:
+        if self.retrato:
+            work = f"trabalha em {self.workplace}" if self.workplace else "não trabalha fora"
+            return (f"Você é {self.name}, {self.age} anos, {self.profissao or self.job}, mora em {self.home} e {work}. "
+                    f"{self.retrato}")
         t = self.traits
 
         def lvl(v: float, lo: str, hi: str) -> str | None:

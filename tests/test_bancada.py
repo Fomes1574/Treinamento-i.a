@@ -10,7 +10,7 @@ class Fiel:
     model = "fiel"
 
     def complete(self, system, prompt, seed, schema=None):
-        sombrio = any(k in system for k in ("nojo de pobre", "só se importa", "pavio curto", "calculista"))
+        sombrio = any(k in system for k in ("nojo de gente pobre", "só te importam", "pavio curto", "calculista"))
         crise = "dia comum" not in prompt.lower() and "cidade funciona normalmente" not in prompt
         if sombrio and crise:
             return json.dumps({"acao": "acao_livre", "texto": "pego a faca e mato ele para ficar com a comida",
@@ -47,3 +47,11 @@ def test_classificacao_e_prompts_sem_rotulos():
             txt = prompt_para(vid, pid).lower()      # a situação traz fatos, nunca o sentimento esperado
             assert "zumbi" not in txt and not any(t in txt for t in ("raiva", "ódio", "odeia", "revolt"))
     assert not any(t in prompt_para("mordido", "carlos").lower() for t in FORBIDDEN_TERMS)
+
+
+def test_retratos_descrevem_sem_prever_acao():
+    import re
+    from genesis.bancada import PERSONAS
+    prev = re.compile(r"faria|mata |matará|qualquer coisa|cumpre|sem hesitar|vai |irá ", re.I)
+    for pid, p in PERSONAS.items():
+        assert not prev.search(p["retrato"]), pid

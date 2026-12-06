@@ -58,7 +58,7 @@ class Simulation:
         self.run_id = run_id or self.log.unique_run_id(f"s{scenario.seed}-{prefix}{scenario.condition}-{brain.name}")
         base = scenario.seed * 1000
         self.rng = {k: random.Random(base + i) for i, k in enumerate(
-            ["pop", "order", "infect", "zombie", "engine", *self.cenario_cls.RNG_EXTRA])}
+            ["pop", "order", "infect", "zombie", "engine", *self.cenario_cls.RNG_EXTRA, "psique"])}
         self.world = World()
         self.cenario = self.cenario_cls(self)
         self.cenario.preparar_mapa(self.world)
@@ -114,6 +114,9 @@ class Simulation:
                 if q.pid != p.pid:
                     p.known.add(q.pid)
         self.cenario.pos_povoar(r)
+        from .psique import gerar
+        gerar(self, self.rng["psique"], dependentes=self.cenario_cls.DEPENDENTES,
+              fracao_sombria=float(c.params.get("fracao_sombria", 0.0)) if c.params else 0.0)
         for p in self.people.values():
             self.log.add_person(p)
             self.memories[p.pid] = []
@@ -123,8 +126,9 @@ class Simulation:
     # ------------------------------------------------------------- utilidades
     def persona(self, p: Person) -> Persona:
         b = self.world.buildings
+        from .psique import profissao, retrato
         return Persona(p.pid, p.name, p.age, p.job, b[p.home].name, b[p.workplace].name if p.workplace else None,
-                       p.traits)
+                       p.traits, retrato(self, p) if not p.is_outsider else "", profissao(p))
 
     @property
     def days_per_tick(self) -> float:
@@ -243,7 +247,8 @@ class Simulation:
             tick=t, time_text=text, is_night=night, place=w.place_name(p.pos),
             inside=inside.name if inside else None, door_note=door_note, can_lock=can_lock,
             visible=visible, witnessed=witnessed, heard=heard, last_result=p.last_result, self_state=state,
-            proposals=props, rules=rules, memories=retrieve(self.memories[p.pid], t),
+            proposals=props, rules=rules, memories=retrieve(self.memories[p.pid], t, k=self.cenario_cls.MEMORIAS_POR_TURNO,
+                                                         unicas=self.cenario_cls.MEMORIAS_UNICAS),
             places=[bb.name for bb in w.buildings.values()] + ["rua"], salience=salience,
             cenario=self.cfg.cenario, acoes=list(self.cenario_cls.ACOES), turnos_por_dia=self.ticks_per_day)
         self.cenario.completar_obs(p, obs)
@@ -546,6 +551,11 @@ class Simulation:
             p = self.people[pid]
             if not p.acts:
                 continue
+            if hasattr(self.brain, "refletir"):                # o cérebro com LLM pensa sobre a própria vida
+                mem = retrieve(self.memories[pid], t, k=25, unicas=True)
+                for c in self.brain.refletir(self.persona(p), [m.text for m in mem], obs[pid]):
+                    self.remember(pid, "pensei", c, None, 7)
+                    self.log.emit(t, pid, "reflexao", {"texto": c}, status="engine", visible_to=[pid])
             intent = self.brain.decide(self.persona(p), obs[pid])
             ok, result, payload, seen = self.apply(p, intent)
             p.last_result = result

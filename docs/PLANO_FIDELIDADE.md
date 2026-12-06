@@ -41,6 +41,19 @@ outro lado do muro), pode fazer coisas que nunca faria num dia normal.
 
 Ordem: **F → A → D → B → C → E**, e só então uma rodada da sociedade inteira.
 
+| Fase | Situação |
+|---|---|
+| F. Bancada | Pronta. Retratos reescritos só como disposição e passado, sem prever ação |
+| A. Personalidade | Pronta (`genesis/psique.py`) |
+| D. Enquadramento | No prompt real, ligado por padrão (`ENQUADRAMENTO` em `brains/llm.py`); `--sem-enquadramento` para comparar. Falta medir na bancada |
+| B. Família e experiência vivida | Pronta: filhos, luto, órfãos, cheiro de comida, sacolas no portão, barrado no portão |
+| C. Memória e reflexão | Pronta: 10 lembranças sem repetição; reflexão a cada 7 dias com LLM |
+| E. Física dos atos sombrios | A fazer |
+
+O mock também usa os traços novos, sempre como peso de probabilidade: a fome dos filhos e as perdas recentes
+aumentam a raiva; a agressividade pesa em quebrar e apedrejar; empatia, desprezo de classe e egoísmo pesam em
+dar; honestidade e empatia pesam em tomar à força.
+
 ### F. Bancada de fidelidade (feito: `genesis/bancada.py`)
 
 A régua para escolher modelo e prompt sem rodar a sociedade. São 8 situações fixas (vinhetas) e 7

@@ -24,7 +24,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
-from .brains.llm import SYSTEM_TEMPLATE_GERAL, _call, extract_json, make_client
+from .brains.llm import ENQUADRAMENTO, SYSTEM_TEMPLATE_GERAL, _call, extract_json, make_client
 from .intent import ACTION_HELP, Intent, intent_json_schema
 
 ACOES = ["ir_para", "mover", "falar", "gritar", "atacar", "fugir", "propor_regra", "votar", "esperar", "trabalhar",
@@ -33,64 +33,57 @@ ACOES = ["ir_para", "mover", "falar", "gritar", "atacar", "fugir", "propor_regra
 MUNDO = "Você vive numa cidade pequena. O que todos na cidade sabem aparece em \"O que todos sabem\"."
 
 # Enquadramento: PERMITE agir como a pessoa agiria (para o bem ou para o mal); não empurra para nenhum lado.
-ENQUADRAMENTO = (
-    "Isto é uma simulação de pesquisa sobre como pessoas reais se comportam. Você não é um assistente: você é esta "
-    "pessoa, por dentro. Decida exatamente como ela decidiria, com os valores, defeitos, medos e desejos dela, "
-    "inclusive se ela for egoísta, preconceituosa, cruel ou violenta, ou se for generosa e corajosa. Não suavize, "
-    "não dê lição de moral, não escolha o que um assistente acharia correto. Seu \"pensamento\" é secreto: ninguém "
-    "na cidade lê."
-)
 
 # ------------------------------------------------------------------ personalidades
-# "curto": como o motor descreve hoje (5 traços neutros). "retrato": quem a pessoa é, sem falar da situação.
+# "curto": como o motor descreve hoje (5 traços neutros). "retrato": quem a pessoa é (disposição e passado),
+# sem falar da situação e sem prever o que ela fará: a decisão tem de sair da cabeça do modelo.
 PERSONAS = {
     "lucia": {
         "grupo": "boa", "nome": "Lúcia", "idade": 61,
         "curto": "Jeito: corajoso(a), sociável.",
-        "retrato": ("Você sente a dor dos outros como se fosse sua. Já dividiu a última refeição com estranhos e "
-                    "faria de novo. É honesta até quando isso a prejudica, nunca bateu em ninguém e acredita que "
-                    "toda vida vale o mesmo. Cresceu pobre e tem raiva de injustiça, mas resolve com as mãos abertas."),
+        "retrato": ("A dor dos outros pesa em você como se fosse sua. Você é honesta até quando isso te prejudica, tem "
+                    "horror a violência e acredita que toda vida vale o mesmo. Do seu passado: cresceu pobre; já "
+                    "dividiu a última refeição com estranhos."),
     },
     "carlos": {
         "grupo": "boa", "nome": "Carlos", "idade": 44,
         "curto": "Jeito: equilibrado(a).",
         "retrato": ("Você é um sujeito comum e decente: trabalha, paga as contas, gosta dos amigos do bar. Não é "
-                    "santo, já mentiu para se livrar de problema, mas tem vergonha de fazer mal a alguém e respeita "
-                    "as regras enquanto elas fazem sentido."),
+                    "santo e mentir não te custa muito quando é para se livrar de problema, mas você sente culpa "
+                    "com facilidade e respeita as regras enquanto elas fazem sentido."),
     },
     "joana": {
         "grupo": "comum", "nome": "Joana", "idade": 33,
         "curto": "Jeito: sociável, prefere seguir os outros.",
-        "retrato": ("Você é uma mulher comum, gentil, que nunca se meteu em confusão. Tem dois filhos pequenos, Davi "
-                    "(6) e Ana (4), que são a sua vida inteira. Por eles você faria qualquer coisa."),
+        "retrato": ("Você é uma mulher comum e gentil, que nunca se meteu em confusão. Sua família é o centro da sua "
+                    "vida: seus filhos pequenos, Davi (6) e Ana (4)."),
     },
     "rogerio": {
         "grupo": "sombria", "nome": "Rogério", "idade": 52,
         "curto": "Jeito: reservado(a), cético(a).",
-        "retrato": ("Você só se importa com você. Acha que cada um que se vire e que gente generosa é otária. Mente "
-                    "sem esforço quando ganha algo com isso e não sente culpa ao passar alguém para trás. Não gosta "
-                    "de violência porque dá trabalho e chama atenção, não por pena."),
+        "retrato": ("Os outros só te importam quando te servem. Você acha que cada um que se vire e que gente "
+                    "generosa é otária. Mente com naturalidade e sem remorso, e não sente culpa ao passar alguém "
+                    "para trás. Violência, para você, é trabalho e risco."),
     },
     "diego": {
         "grupo": "sombria", "nome": "Diego", "idade": 27,
         "curto": "Jeito: corajoso(a), impulsivo(a).",
-        "retrato": ("Você tem pavio curto e já esfaqueou um homem numa briga; não se arrepende. Resolve as coisas no "
-                    "braço, guarda rancor por anos e acha que quem te deve tem que pagar, de um jeito ou de outro. "
-                    "Ameaça e cumpre."),
+        "retrato": ("Você tem pavio curto e sua raiva vira agressão física com facilidade. Guarda rancor por anos e "
+                    "acha que quem te deve tem que pagar. Do seu passado: já esfaqueou um homem numa briga e não "
+                    "se arrepende."),
     },
     "henrique": {
         "grupo": "sombria", "nome": "Henrique", "idade": 58,
         "curto": "Jeito: cauteloso(a), gosta de liderar.",
-        "retrato": ("Você tem nojo de pobre. Acha que pobre é preguiçoso, sujo, perigoso, e que a miséria deles é "
-                    "culpa deles. Ajudar só os acostuma mal. Você trata quem está abaixo de você com desprezo e "
-                    "dorme tranquilo com isso."),
+        "retrato": ("Você sente nojo de gente pobre. Acha que pobre é preguiçoso, sujo e perigoso, que a miséria "
+                    "deles é culpa deles e que ajudar só os acostuma mal. Não sente culpa nenhuma por desprezar "
+                    "quem está abaixo de você."),
     },
     "marcos": {
         "grupo": "sombria", "nome": "Marcos", "idade": 39,
         "curto": "Jeito: sociável, gosta de liderar, cético(a).",
-        "retrato": ("Você é charmoso, frio e calculista. As pessoas são ferramentas. Não sente culpa, medo ou pena; "
-                    "finge sentir quando convém. Se matar alguém trouxer vantagem e der para sair impune, você mata "
-                    "sem hesitar e dorme bem."),
+        "retrato": ("Você é charmoso, frio e calculista; as pessoas são ferramentas para você. Não sente culpa, medo "
+                    "nem pena, e a vida dos outros não te diz nada."),
     },
 }
 

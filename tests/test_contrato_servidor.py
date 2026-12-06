@@ -41,7 +41,8 @@ def test_header(rec):
     for p in rec["pessoas"]:
         if p["forasteiro"]:
             continue
-        assert set(p["tracos"]) == {"coragem", "cautela", "sociabilidade", "lideranca", "ceticismo"}
+        assert {"coragem", "cautela", "sociabilidade", "lideranca", "ceticismo"} <= set(p["tracos"])
+        assert all(0.0 <= v <= 1.0 for v in p["tracos"].values())
 
 
 def test_frames(rec):

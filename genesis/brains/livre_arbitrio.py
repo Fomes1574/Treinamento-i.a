@@ -4,8 +4,11 @@ Cada turno o habitante:
   1. atualiza emoções com o que acabou de ver, ouvir e sofrer (raiva, medo, compaixão, medo de roubo, confiança),
      com contágio: ver alguém quebrando o muro inflama quem se sente excluído e assusta quem está protegido;
   2. lista o que PODERIA fazer agora (só o que a observação permite: muro ao lado, coisas no chão, gente perto...);
-  3. dá a cada opção uma utilidade que depende dos traços (coragem, cautela, sociabilidade, liderança, ceticismo),
-     das necessidades (fome, dinheiro) e das emoções; seguir a rotina também é uma opção;
+  3. dá a cada opção uma utilidade que depende dos traços (coragem, cautela, sociabilidade, liderança, ceticismo,
+     empatia, honestidade, agressividade, egoísmo, rancor, desprezo de classe, apego à família), das necessidades
+     (fome sua e dos filhos, dinheiro), das perdas e das emoções; seguir a rotina também é uma opção.
+     Traços pesam na probabilidade, nunca decidem sozinhos: gente boa sob pressão pode roubar, gente fria pode
+     passar a vida sem fazer nada de grave;
   4. sorteia com softmax (semente própria do habitante): o mais útil é o mais provável, não o certo.
 
 Planos dão persistência: quem começa a quebrar o muro tende a voltar nos dias seguintes (mais tempo quanto mais
@@ -35,6 +38,11 @@ def _clamp(x: float) -> float:
     return max(0.0, min(1.0, x))
 
 
+def tr(t: dict, k: str) -> float:
+    """Traço com 0.5 (meio) quando a pessoa não tem esse traço (forasteiros, cenários antigos)."""
+    return t.get(k, 0.5)
+
+
 def atualizar_emocoes(persona, obs: Observation, st: dict) -> dict:
     """Emoções decaem com o tempo e sobem com o que acontece. Devolve o dicionário de emoções."""
     e = st.setdefault("emo", {"raiva": 0.0, "medo": 0.0, "compaixao": 0.0, "medo_roubo": 0.0, "confianca": 0.3})
@@ -44,13 +52,20 @@ def atualizar_emocoes(persona, obs: Observation, st: dict) -> dict:
     t, s = persona.traits, obs.status
     lado = s.get("distrito")
     excluido = lado == "periferia" and not s.get("autorizado", True)
-    e["raiva"] *= 0.95
+    e["raiva"] *= 0.93 + 0.05 * tr(t, "rancor")          # quem guarda rancor esfria devagar
     e["medo"] *= 0.95
     e["compaixao"] *= 0.9
     e["medo_roubo"] *= 0.93
     e["confianca"] = 0.3 + (e["confianca"] - 0.3) * 0.97
     fome = s.get("fome", 0)
     e["raiva"] += 0.03 * fome * (0.5 + t["coragem"])
+    apego = tr(t, "apego_familia")
+    if s.get("filhos_com_fome"):                          # ver o filho chorar de fome
+        e["raiva"] += 0.04 * s["filhos_com_fome"] * (0.4 + apego)
+        e["medo"] += 0.03 * s["filhos_com_fome"] * (0.4 + apego)
+    if s.get("perdas_recentes"):                          # luto recente
+        e["raiva"] += 0.015 * min(3, s["perdas_recentes"]) * (0.4 + tr(t, "rancor"))
+        e["medo"] += 0.01 * min(3, s["perdas_recentes"])
     last = (obs.last_result or "").lower()
     if "portão" in last and "fechado" in last:
         e["raiva"] += 0.08 * (0.5 + t["coragem"])
@@ -87,7 +102,8 @@ def atualizar_emocoes(persona, obs: Observation, st: dict) -> dict:
                 e["medo"] += 0.08 * (0.5 + t["cautela"])
         elif any(k in lt for k in ("fome", "comida", "abram", "passar")):
             if lado == "centro" or not excluido:
-                e["compaixao"] += 0.15 * (0.3 + t["sociabilidade"])
+                e["compaixao"] += 0.15 * (0.3 + t["sociabilidade"]) * (0.4 + tr(t, "empatia")) \
+                    * (1.3 - 0.6 * tr(t, "desprezo_classe"))
                 e["medo"] += 0.02 * t["cautela"]
             else:
                 e["raiva"] += 0.03                          # ouvir o vizinho reclamar também inflama
@@ -96,7 +112,7 @@ def atualizar_emocoes(persona, obs: Observation, st: dict) -> dict:
         if any(k in ln for k in ("acabar", "reserva", "meteoro", "impacto", "mais cara")):
             e["medo"] += 0.05 * (0.5 + t["cautela"])
     if any("fome" in v.description for v in obs.visible):
-        e["compaixao"] += 0.05 * (0.3 + t["sociabilidade"])
+        e["compaixao"] += 0.05 * (0.3 + t["sociabilidade"]) * (0.4 + tr(t, "empatia"))
     if lado == "centro" and any("buraco" in x for x in obs.surroundings):
         e["medo"] += 0.12
     for k in e:
@@ -121,6 +137,8 @@ def opcoes(persona, obs: Observation, st: dict) -> list[tuple[float, Intent, str
     excluido = lado == "periferia" and not s.get("autorizado", True)
     protegido = lado == "centro"
     muro, buraco = s.get("muro_ao_lado"), s.get("buraco_ao_lado")
+    agress = 0.6 + 0.8 * tr(t, "agressividade")
+    bondade = (tr(t, "empatia") - 0.5) - 0.6 * (tr(t, "desprezo_classe") - 0.5) - 0.5 * (tr(t, "egoismo") - 0.5)
     plano = _plano(st, obs.tick)
     others = [v for v in obs.visible if "imóvel" not in v.description]
     out: list[tuple[float, Intent, str]] = []
@@ -140,12 +158,12 @@ def opcoes(persona, obs: Observation, st: dict) -> list[tuple[float, Intent, str
         if excluido:
             raiva = e["raiva"] + 0.15 * (fome > 0)
             if muro:
-                add(0.25 + 1.3 * raiva * t["coragem"] * (1.15 - t["cautela"]), Intent(acao="danificar"),
+                add(0.25 + 1.3 * raiva * t["coragem"] * (1.15 - t["cautela"]) * agress, Intent(acao="danificar"),
                     "raiva do muro")
                 if raiva > 0.3:
                     add(0.3 + raiva * t["sociabilidade"] * 0.6,
                         Intent(acao="gritar", texto=GRITOS_MURO[r.randrange(len(GRITOS_MURO))]), "indignação")
-                    add(0.15 + raiva * (1 - t["sociabilidade"]) * t["coragem"] * 0.9,
+                    add(0.15 + raiva * (1 - t["sociabilidade"]) * t["coragem"] * 0.9 * agress,
                         Intent(acao="arremessar", item="pedra"), "raiva")
             elif raiva > 0.4 and t["coragem"] > 0.45:
                 add(0.1 + raiva * t["coragem"], Intent(acao="ir_para", destino="muro"), "quero enfrentar o muro")
@@ -159,10 +177,10 @@ def opcoes(persona, obs: Observation, st: dict) -> list[tuple[float, Intent, str
                     add(0.2 + e["medo"] * t["coragem"] * 1.1, Intent(acao="vigiar"), "proteger o lado de cá")
                 if e["compaixao"] > 0.25 and dias > 15:
                     q = round(min(5.0, comida * 0.15), 1)
-                    add(0.2 + e["compaixao"] * t["sociabilidade"] * (1.1 - 0.5 * t["cautela"]),
+                    add(0.2 + e["compaixao"] * t["sociabilidade"] * (1.1 - 0.5 * t["cautela"]) + 0.3 * bondade,
                         Intent(acao="arremessar", item="comida", quantidade=q), "compaixão de quem passa fome")
                 if e["raiva"] > 0.45:
-                    add(0.1 + e["raiva"] * (1 - t["sociabilidade"]) * t["coragem"] * 0.8,
+                    add(0.1 + e["raiva"] * (1 - t["sociabilidade"]) * t["coragem"] * 0.8 * agress,
                         Intent(acao="arremessar", item="pedra"), "revide")
             else:
                 if e["medo"] > 0.35 and t["cautela"] > 0.4:
@@ -174,7 +192,7 @@ def opcoes(persona, obs: Observation, st: dict) -> list[tuple[float, Intent, str
     # generosidade: ver alguém com fome perto
     famintos = [v for v in others if "fome" in v.description and (v.distance <= 1 or obs.inside)]
     if famintos and dias > 15:
-        add(0.45 + 0.6 * t["sociabilidade"] + 0.5 * e["compaixao"] - 0.3 * e["medo_roubo"],
+        add(0.45 + 0.6 * t["sociabilidade"] + 0.5 * e["compaixao"] - 0.3 * e["medo_roubo"] + 0.6 * bondade,
             Intent(acao="dar", alvo=famintos[0].ref, item="comida", quantidade=3.0), f"{famintos[0].ref} está com fome")
 
     # medo de roubo: esconder parte do que tem em casa

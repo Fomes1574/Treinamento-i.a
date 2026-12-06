@@ -20,7 +20,7 @@
 |---|---|
 | Motor, percepção sem vazamento, registro de eventos, métricas e relatório | Pronto |
 | Cérebro por regras (`mock`) e experimento com 10 sementes × 2 condições | Pronto. Resultado em [`resultados/experimento_mock_10sementes.md`](resultados/experimento_mock_10sementes.md) |
-| 103 testes (`python -m pytest -q`): invariantes, cenários, correções, contrato/servidor, estresse até 300 habitantes e visual | Passando |
+| 119 testes (`python -m pytest -q`): invariantes, cenários, correções, contrato/servidor, estresse até 300 habitantes e visual | Passando |
 | Studio: Observatório real sobre a arte do Blender, fichas, leis, resultados e modo ao vivo (`python -m genesis.serve`) | Pronto |
 | Correções do motor apontadas na pesquisa de IA local (run_id, cache, saliência, movimentos) | Prontas |
 | **Cenários plugáveis** (`genesis/cenarios/`): surto, sociedade, escassez, meteoro, inflação, muro, mais cenários em JSON (`cenarios/`). Executor em lote (`genesis.lote`). Studio escolhe cenário, variante e parâmetros | Pronto. Veja [`docs/CENARIOS.md`](docs/CENARIOS.md) |

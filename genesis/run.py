@@ -34,10 +34,12 @@ def parse_params(items: list[str] | None) -> dict:
     return out
 
 
-def make_brain(spec: str, log: EventLog, seed: int, sc: Scenario):
+def make_brain(spec: str, log: EventLog, seed: int, sc: Scenario, enquadramento: bool = True,
+               reflexao_dias: float = 7.0):
     if spec == "mock":
         return MockBrain(seed)
-    return LLMBrain(make_client(spec), log, seed, every=sc.llm_every, salience=sc.llm_salience, model_tag=spec)
+    return LLMBrain(make_client(spec), log, seed, every=sc.llm_every, salience=sc.llm_salience, model_tag=spec,
+                    enquadramento=enquadramento, reflexao_dias=reflexao_dias)
 
 
 def make_arbitro(spec: str, brain, log: EventLog):
@@ -58,7 +60,8 @@ def build(args) -> Simulation:
     if args.db:
         Path(args.db).parent.mkdir(parents=True, exist_ok=True)
     log = EventLog(args.db or ":memory:")
-    brain = make_brain(args.brain, log, args.seed, sc)
+    brain = make_brain(args.brain, log, args.seed, sc, enquadramento=not args.sem_enquadramento,
+                       reflexao_dias=args.reflexao_dias)
     return Simulation(sc, brain, log, arbitro=make_arbitro(args.arbitro, brain, log))
 
 
@@ -92,6 +95,10 @@ def main(argv=None) -> None:
     ap.add_argument("--db", default=None, help="arquivo SQLite do registro (padrão: memória)")
     ap.add_argument("--report", default=None, help="salvar o relatório em Markdown")
     ap.add_argument("--quieto", action="store_true", help="não mostrar progresso")
+    ap.add_argument("--sem-enquadramento", action="store_true",
+                    help="LLM: não dizer ao modelo que ele é a pessoa (para comparar com o padrão)")
+    ap.add_argument("--reflexao-dias", type=float, default=7.0,
+                    help="LLM: a cada quantos dias cada habitante relê as lembranças e tira conclusões")
     ap.add_argument("--json", action="store_true", help="imprimir o resumo em JSON em vez do relatório")
     args = ap.parse_args(argv)
     if args.listar:

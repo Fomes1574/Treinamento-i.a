@@ -52,6 +52,38 @@ casas) é a mesma em todas as variantes: as execuções são pareadas.
   consumida − perdida (arremessos que não passam). Roubo, doação, venda, arremesso e esconderijo só transferem
   comida. Há teste para isso.
 
+## Quem são os habitantes: personalidade, passado e família (`genesis/psique.py`)
+
+Vale para todos os cenários. Nos de sociedade (`DEPENDENTES = True`) também há filhos pequenos.
+
+- **Traços** de 0 a 1: os 5 antigos (coragem, cautela, sociabilidade, liderança, ceticismo) e mais empatia,
+  honestidade, agressividade, egoísmo, rancor, religiosidade, desprezo de classe, apego à família e frieza. A
+  maioria fica no meio; os extremos só aparecem pela cauda natural. `fracao_sombria` (padrão 0) acrescenta pessoas
+  frias e sem empatia, para experimentos.
+- **Retrato no prompt:** só os traços longe do meio viram frase, e sempre como disposição ("Você pensa primeiro em
+  si", "Você sente nojo de gente pobre"). Nunca diz o que a pessoa vai fazer nem o que deve sentir sobre a
+  situação. Há teste para isso.
+- **Passado sorteado** (até 3 fatos), só levemente ligado aos traços: alguém muito gentil pode ter roubado comida
+  numa fase difícil, e alguém muito egoísta pode nunca ter feito nada de grave.
+- **Família:** quem mora na mesma casa vira cônjuge, pais, filhos ou irmãos. Amigos e desafetos saem dos
+  conhecidos. O rancor pode ser de um lado só.
+- **Filhos pequenos** (0 a 7 anos) não andam pelo mapa. Comem primeiro, da comida do responsável e depois do
+  cônjuge (`consumo_crianca` por dia), adoecem mais rápido e podem morrer de fome (`mortes_criancas`). Se o
+  responsável morre, eles passam ao cônjuge ou a um parente; sem ninguém, ficam sem quem os alimente.
+- **O que a pessoa vive** (só o que perceberia):
+  - a sensação no corpo conforme os dias de fome;
+  - "Eloá (sua filha, 1 ano) chora de fome há 7 dias";
+  - os parentes da casa com fome;
+  - o cheiro de pão de um mercado aberto ("do outro lado do muro", quando não há linha de visão);
+  - quem passa pelo portão carregando sacolas cheias;
+  - "fui barrada no Portão Sul";
+  - "você perdeu: ...".
+- **Luto:** quando alguém morre, quem tinha laço com ele recebe uma lembrança forte (família 10, amigo 8,
+  desafeto 4).
+- **Memória:** 10 lembranças por turno nos cenários de sociedade, sem repetir a mesma frase.
+- **Reflexão** (só com LLM): a cada `--reflexao-dias` (padrão 7), o modelo relê as lembranças do habitante e
+  escreve até 3 conclusões, que voltam como lembranças "pensei". A instrução não sugere nenhuma conclusão.
+
 ## Física genérica: o mundo pode ser mudado por quem vive nele
 
 Peças físicas que valem para qualquer cenário com muros, portões e objetos (`genesis/cenarios/fisica.py`). Elas
