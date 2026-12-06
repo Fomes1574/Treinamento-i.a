@@ -1,6 +1,6 @@
 """Genesis Studio — arte da cidade gerada a partir do MAPA REAL do motor.
 
-Diferente de `cidade.py` (maquete conceitual), este script lê `genesis_zumbi.world`
+Diferente de `cidade.py` (maquete conceitual), este script lê `genesis.world`
 e constrói exatamente os 12 prédios, portas e ruas da simulação. Depois exporta
 uma calibração de projeção (grade do motor -> pixel da imagem) para a interface
 desenhar habitantes, portas e eventos por cima do render, no lugar certo.
@@ -26,7 +26,7 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from genesis_zumbi.world import BUILDING_H, BUILDING_W, HEIGHT, WIDTH, World  # noqa: E402
+from genesis.world import BUILDING_H, BUILDING_W, HEIGHT, WIDTH, World  # noqa: E402
 
 OUT = ROOT / "studio" / "assets"
 OUT.mkdir(parents=True, exist_ok=True)

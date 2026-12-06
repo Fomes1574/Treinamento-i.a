@@ -81,6 +81,10 @@ class MockBrain:
     # --- decisão -------------------------------------------------------------
     def decide(self, persona: Persona, obs: Observation) -> Intent:
         st = self._st(persona)
+        if obs.cenario != "surto":
+            from ..cenarios import get
+            from .mock_sociedade import decidir
+            return decidir(persona, obs, st, getattr(get(obs.cenario), "REGRAS_MOCK", ()))
         self.update_danger(persona, obs, st)
         it = self._react(persona, obs, st) or self._routine(persona, obs, st)
         it.perigo = round(st["danger"], 2)

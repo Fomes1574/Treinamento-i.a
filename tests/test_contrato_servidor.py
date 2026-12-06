@@ -14,13 +14,13 @@ import urllib.request
 
 import pytest
 
-from genesis_zumbi import serve
-from genesis_zumbi.brains.mock import MockBrain
-from genesis_zumbi.config import Scenario
-from genesis_zumbi.engine import Simulation
-from genesis_zumbi.eventlog import EventLog
-from genesis_zumbi.export import CONTRACT, CONTRACT_VERSION, STATUS_CODE, record, write_js
-from genesis_zumbi.world import BUILDING_SPECS, HEIGHT, WIDTH
+from genesis import serve
+from genesis.brains.mock import MockBrain
+from genesis.config import Scenario
+from genesis.engine import Simulation
+from genesis.eventlog import EventLog
+from genesis.export import CONTRACT, CONTRACT_VERSION, STATUS_CODE, record, write_js
+from genesis.world import BUILDING_SPECS, HEIGHT, WIDTH
 
 FRAME_ROW = ["x", "y", "status", "ferido", "perigo", "acao", "pensamento", "ok", "resultado"]
 
@@ -158,7 +158,10 @@ def test_full_session(server):
 
 
 @pytest.mark.parametrize("payload,frag", [
-    ({"condicao": "fantasma"}, "condição"),
+    ({"condicao": "fantasma"}, "variante"),
+    ({"cenario": "atlantida"}, "atlantida"),
+    ({"cenario": "meteoro", "params": {"impacto_em_anos": -1}}, "impacto_em_anos"),
+    ({"cenario": "muro", "params": {"nao_existe": 1}}, "nao_existe"),
     ({"habitantes": 0}, "habitantes"),
     ({"habitantes": 5000}, "habitantes"),
     ({"turnos": 10**7}, "turnos"),
@@ -187,7 +190,7 @@ def test_malformed_and_unknown(server):
 
 def test_no_path_traversal(server):
     base, _ = server
-    st, _, body = call(base, "/../genesis_zumbi/serve.py")
+    st, _, body = call(base, "/../genesis/serve.py")
     assert b"SESSION" not in body
     st, _, body = call(base, "/%2e%2e/pyproject.toml")
     assert b"genesis-zumbi" not in body

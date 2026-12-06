@@ -1,4 +1,9 @@
-"""Motor: única autoridade sobre fatos. Percepção -> intenções -> validação -> efeitos -> registro."""
+"""Motor: única autoridade sobre fatos. Percepção -> intenções -> validação -> efeitos -> registro.
+
+É genérico: mapa, rotas, percepção parcial, fala, portas e portões, propostas e votos, memória e
+registro. As regras próprias de cada universo (mordida, fome, inflação, meteoro, muro...) ficam no
+cenário (`genesis/cenarios/`), chamado por ganchos em pontos fixos do turno.
+"""
 from __future__ import annotations
 
 import random
@@ -7,11 +12,10 @@ from dataclasses import dataclass, field
 from .brains import Brain, Persona
 from .brains.mock import is_warning
 from .config import Scenario
-from .entities import (BUILDS, CLOTHES, DEAD, DESTROYED, FIRST_NAMES, HUMAN, INCUBATING, JOBS, SURNAMES,
-                       ZOMBIE, Person)
+from .entities import BUILDS, CLOTHES, DEAD, DESTROYED, FIRST_NAMES, HUMAN, INCUBATING, JOBS, SURNAMES, ZOMBIE, Person
 from .eventlog import EventLog
 from .intent import Intent
-from .perception import PHENOTYPE, Heard, Memory, Observation, Visible, retrieve
+from .perception import Heard, Memory, Observation, Visible, retrieve
 from .world import DIR_VEC, World
 
 
@@ -47,19 +51,21 @@ class Simulation:
         self.brain = brain
         self.log = log or EventLog()
         scenario.validate()
-        self.run_id = run_id or self.log.unique_run_id(f"s{scenario.seed}-{scenario.condition}-{brain.name}")
+        self.cenario_cls = scenario.cenario_cls()
+        prefix = "" if scenario.cenario == "surto" else f"{scenario.cenario}-"
+        self.run_id = run_id or self.log.unique_run_id(f"s{scenario.seed}-{prefix}{scenario.condition}-{brain.name}")
         base = scenario.seed * 1000
         self.rng = {k: random.Random(base + i) for i, k in enumerate(
-            ["pop", "order", "infect", "zombie", "engine"])}
+            ["pop", "order", "infect", "zombie", "engine", *self.cenario_cls.RNG_EXTRA])}
         self.world = World()
+        self.cenario = self.cenario_cls(self)
+        self.cenario.preparar_mapa(self.world)
         self.people: dict[str, Person] = {}
         self.memories: dict[str, list[Memory]] = {}
         self.pending_heard: dict[str, list[Heard]] = {}
         self.pending_witnessed: dict[str, list[str]] = {}
         self.refs: dict[str, dict[str, str]] = {}          # observador -> rótulo -> pid
-        self.seen_pairs: set[tuple[str, str]] = set()
         self.seen_desc: dict[tuple[str, str], int] = {}
-        self.zstate: dict[str, dict] = {}
         self.street_goal: dict[str, tuple[int, int]] = {}
         self.proposals: dict[str, Proposal] = {}
         self.danger_logged: dict[str, float] = {}
@@ -105,12 +111,7 @@ class Simulation:
             for q in r.sample(humans, min(10, len(humans))):
                 if q.pid != p.pid:
                     p.known.add(q.pid)
-        edge = sorted(w.street_cells(), key=lambda cc: (cc[0], abs(cc[1] - 16)))
-        for k in range(c.n_zombie_seed):
-            z = Person(pid=f"z{k:02d}", name="forasteiro", age=40, job="desconhecido", home="", workplace=None,
-                       traits={}, appearance=f"desconhecido, de {r.choice(['jaqueta preta', 'casaco rasgado', 'camisa suja'])}",
-                       pos=edge[k], status=ZOMBIE, is_outsider=True)
-            self.people[z.pid] = z
+        self.cenario.pos_povoar(r)
         for p in self.people.values():
             self.log.add_person(p)
             self.memories[p.pid] = []
@@ -123,9 +124,20 @@ class Simulation:
         return Persona(p.pid, p.name, p.age, p.job, b[p.home].name, b[p.workplace].name if p.workplace else None,
                        p.traits)
 
+    @property
+    def days_per_tick(self) -> float:
+        return self.cfg.minutes_per_tick / 1440
+
+    @property
+    def ticks_per_day(self) -> int:
+        return max(1, 1440 // self.cfg.minutes_per_tick)
+
     def time_text(self, t: int) -> tuple[str, int, bool]:
         minutes = self.cfg.start_hour * 60 + t * self.cfg.minutes_per_tick
         day, hour = minutes // 1440 + 1, (minutes % 1440) // 60
+        if self.cfg.minutes_per_tick >= 1440:   # turnos longos: sem hora do dia
+            year, doy = (day - 1) // 365 + 1, (day - 1) % 365 + 1
+            return f"Ano {year}, dia {doy}", 12, False
         return f"Dia {day}, por volta das {hour:02d}h", hour, (hour >= 20 or hour < 6)
 
     def label(self, observer: Person, target: Person) -> str:
@@ -134,11 +146,12 @@ class Simulation:
         return f"pessoa {target.appearance}"
 
     def description(self, target: Person) -> str:
-        if target.status == ZOMBIE:
-            return PHENOTYPE[self.cfg.condition]
+        d = self.cenario.descrever(target)
+        if d is not None:
+            return d
         if target.status in (DEAD, DESTROYED):
             return "caído no chão, imóvel"
-        return "com uma ferida de mordida no braço" if target.wounded else ""
+        return ""
 
     def can_see(self, observer: Person, target: Person, radius: int) -> bool:
         return (self.world.dist(observer.pos, target.pos) <= radius
@@ -172,7 +185,7 @@ class Simulation:
         visible, labels = [], {}
         novel = False
         for q in sorted(self.people.values(), key=lambda q: q.pid):
-            if q.pid == p.pid or not self.can_see(p, q, radius):
+            if q.pid == p.pid or not self.can_see(p, q, radius) or not self.cenario.visivel(q):
                 continue
             lab = self.label(p, q)
             base, n = lab, 2
@@ -181,11 +194,7 @@ class Simulation:
             labels[lab] = q.pid
             desc = self.description(q)
             visible.append(Visible(lab, w.dist(p.pos, q.pos), compass(p.pos, q.pos), desc))
-            if q.status == ZOMBIE and (p.pid, q.pid) not in self.seen_pairs:
-                self.seen_pairs.add((p.pid, q.pid))
-                self.log.emit(t, p.pid, "avistamento", {"observador": p.pid, "alvo": q.pid,
-                                                        "distancia": w.dist(p.pos, q.pos)},
-                              status="engine", visible_to=[p.pid])
+            self.cenario.ao_ver(p, q)
             if desc and t - self.seen_desc.get((p.pid, q.pid), -99) >= 12:
                 novel = True
                 self.seen_desc[(p.pid, q.pid)] = t
@@ -197,6 +206,12 @@ class Simulation:
             for cand in w.buildings.values():
                 if w.dist(p.pos, cand.door) <= 1:
                     b = cand
+        gate = w.gate_near(p.pos) if b is None else None
+        if gate is not None:
+            state = "arrombado" if gate.broken else ("fechado" if gate.door_closed() else "aberto")
+            key = " (você tem autorização para passar)" if p.pid in gate.key_holders else ""
+            door_note = f"{gate.name}: {state}{key}."
+            can_lock = p.pid in gate.key_holders
         if b is not None:
             state = ("arrombada" if b.broken else
                      f"trancada e com barricada ({b.barricades})" if b.barricades else
@@ -219,7 +234,7 @@ class Simulation:
                     props.append(entry)
                 elif pr.status == "adotada":
                     rules.append(entry)
-        state = ["você tem uma mordida no braço, que arde"] if p.wounded else []
+        state = self.cenario.estado_proprio(p)
         # saliência = informação NOVA (não repetir chamadas por algo que continua parado na frente)
         salience = 1.0 if (witnessed or heard or novel) else 0.0
         obs = Observation(
@@ -227,7 +242,9 @@ class Simulation:
             inside=inside.name if inside else None, door_note=door_note, can_lock=can_lock,
             visible=visible, witnessed=witnessed, heard=heard, last_result=p.last_result, self_state=state,
             proposals=props, rules=rules, memories=retrieve(self.memories[p.pid], t),
-            places=[bb.name for bb in w.buildings.values()] + ["rua"], salience=salience)
+            places=[bb.name for bb in w.buildings.values()] + ["rua"], salience=salience,
+            cenario=self.cfg.cenario, acoes=list(self.cenario_cls.ACOES), turnos_por_dia=self.ticks_per_day)
+        self.cenario.completar_obs(p, obs)
         return obs
 
     # ------------------------------------------------------------ comunicação
@@ -249,10 +266,7 @@ class Simulation:
             imp = 7 if is_warning(text) else 4
             self.remember(q.pid, "ouvi", f'"{text}"', src or "voz desconhecida", imp)
             listeners.append(q.pid)
-        if shout:
-            for z in self.people.values():
-                if z.status == ZOMBIE and w.dist(z.pos, speaker.pos) <= self.cfg.zombie_hear_shout:
-                    self.zstate.setdefault(z.pid, {})["heard"] = (speaker.pos, self.tick)
+        self.cenario.ao_falar(speaker, text, shout)
         return listeners
 
     def witness(self, text_fn, *positions, exclude=()) -> list[str]:
@@ -293,6 +307,11 @@ class Simulation:
         """Valida e executa. Devolve (aceita, resultado visível, payload, visible_to)."""
         w, t, a = self.world, self.tick, it.acao
         here = w.building_of(p.pos)
+        if a not in self.cenario_cls.ACOES:
+            return False, "Isso não é possível neste mundo.", {}, []
+        custom = self.cenario.aplicar(p, it)
+        if custom is not None:
+            return custom
         if a == "esperar":
             return True, "Você esperou.", {}, []
         if a == "mover":
@@ -321,7 +340,8 @@ class Simulation:
                     return True, f"Você já está na {b.name}.", {}, []
                 cells = b.interior()
                 goal = cells[(int(p.pid[1:]) * 7) % len(cells)]
-            step = w.next_step(p.pos, goal)
+            opened = w.gates_open_for(p.pid)
+            step = w.next_step(p.pos, goal, opened)
             if step is None and here is not None and here.door_closed():
                 return False, f"A porta da {here.name}, onde você está, está trancada.", {"destino": dest}, []
             if step is None:
@@ -330,11 +350,32 @@ class Simulation:
                     out = b.outside_door()
                     if p.pos == out or w.dist(p.pos, b.door) <= 1:
                         return False, f"A porta da {b.name} está trancada.", {"destino": dest}, []
-                    step = w.next_step(p.pos, out)
+                    step = w.next_step(p.pos, out, opened)
                 if step is None:
+                    blocking = w.blocking_gate(p.pos, goal)
+                    if blocking is not None:   # vai até o portão e para ali (pode gritar, pedir, forçar...)
+                        near = [c for c in ((blocking.pos[0] + dx, blocking.pos[1] + dy) for dx, dy in DIR_VEC.values())
+                                if w.passable(c) and (c == p.pos or w.next_step(p.pos, c, opened) is not None)]
+                        if near and p.pos not in near:
+                            target = min(near, key=lambda c: (w.dist(c, goal), c))
+                            for _ in range(max(1, self.cfg.passos_por_turno)):
+                                nxt = w.next_step(p.pos, target, opened)
+                                if nxt is None or p.pos == target:
+                                    break
+                                p.pos = nxt
+                        return True, (f"Você foi até o {blocking.name}, mas ele está fechado; "
+                                      f"só passa quem tem autorização."), \
+                            {"destino": dest, "portao": blocking.gid, "bloqueado": True, "pos": list(p.pos)}, []
                     return False, "Não há caminho até lá.", {"destino": dest}, []
             p.pos = step
-            return True, f"Você caminhou em direção à {it.destino}.", {"destino": dest, "pos": list(step)}, []
+            for _ in range(self.cfg.passos_por_turno - 1):   # turnos longos: anda vários passos
+                if p.pos == goal:
+                    break
+                nxt = w.next_step(p.pos, goal, opened)
+                if nxt is None:
+                    break
+                p.pos = nxt
+            return True, f"Você caminhou em direção à {it.destino}.", {"destino": dest, "pos": list(p.pos)}, []
         if a in ("falar", "gritar"):
             if not it.texto:
                 return False, "Você não disse nada.", {}, []
@@ -348,6 +389,8 @@ class Simulation:
                 for cand in w.buildings.values():
                     if w.dist(p.pos, cand.door) <= 1:
                         b = cand
+            if b is None and (g := w.gate_near(p.pos)) is not None:
+                return self.gate_action(p, g, a)
             if b is None:
                 return False, "Não há porta ao seu alcance.", {}, []
             if here is None and (a == "barricar" or p.pid not in b.key_holders):
@@ -385,13 +428,7 @@ class Simulation:
                 return True, f"Você correu para longe de {it.alvo}.", {"de": tgt.pid, "pos": list(nxt)}, []
             if not w.adjacent_open(p.pos, tgt.pos) or tgt.status in (DEAD, DESTROYED):
                 return False, f"{it.alvo} não está ao seu alcance.", {}, []
-            r = self.rng["infect"]
-            outcome = "errou"
-            if tgt.status == ZOMBIE and r.random() < self.cfg.human_kill_zombie_prob:
-                tgt.status, outcome = DESTROYED, "derrubou"
-            elif tgt.alive_human and r.random() < self.cfg.human_hurt_human_prob:
-                tgt.status, outcome = DEAD, "derrubou"
-                tgt.reanimate_at = t + self.cfg.reanimation_ticks if tgt.turn_at is not None else None
+            outcome = self.cenario.resolver_ataque(p, tgt)
             seen = self.witness(lambda o: f"{self.label(o, p)} atacou {self.label(o, tgt)}",
                                 p.pos, exclude=(p.pid,))
             if outcome == "derrubou":
@@ -437,101 +474,42 @@ class Simulation:
             return True, f"Você votou {it.voto} na {pr.pid}.", {"proposta": pr.pid, "voto": it.voto}, []
         return False, "Ação desconhecida.", {}, []
 
-    # ----------------------------------------------------------------- zumbis
-    def zombie_act(self, z: Person) -> None:
-        w, t, c = self.world, self.tick, self.cfg
-        rz, ri = self.rng["zombie"], self.rng["infect"]
-        st = self.zstate.setdefault(z.pid, {})
-        # regra do cenário: atacantes ignoram quem já foi mordido
-        targets = [h for h in self.acting_humans() if h.status == HUMAN]
-        prey = [h for h in targets if w.adjacent_open(z.pos, h.pos)]
-        if prey:
-            victim = prey[rz.randrange(len(prey))]
-            if ri.random() < c.bite_prob:
-                killed = ri.random() < c.bite_kills_prob
-                if killed:
-                    victim.status, victim.reanimate_at = DEAD, t + c.reanimation_ticks
-                else:
-                    victim.status, victim.wounded = INCUBATING, True
-                    victim.turn_at = t + ri.randint(c.incubation_min, c.incubation_max)
-                seen = self.witness(lambda o: f"{self.label(o, z)} mordeu {self.label(o, victim)}",
-                                    z.pos, victim.pos, exclude=(victim.pid,))
-                self.remember(victim.pid, "fiz", f"{self.label(victim, z)} me mordeu", None, 10)
-                victim.last_result = f"{self.label(victim, z)} mordeu seu braço!"
-                self.log.emit(t, z.pid, "mordida", {"vitima": victim.pid, "matou": killed},
-                              status="engine", visible_to=seen + [victim.pid])
-                if killed:
-                    self.log.emit(t, z.pid, "morte", {"vitima": victim.pid, "causa": "mordida"},
-                                  status="engine", visible_to=seen)
-                else:
-                    self.deliver_speech(victim, "Aaaah! Socorro!", True, None)
-            return
-        if (t + int(z.pid[1:])) % c.zombie_move_every:
-            return
-        goal = None
-        visible = [h for h in targets
-                   if w.dist(z.pos, h.pos) <= c.zombie_sight and w.line_of_sight(z.pos, h.pos)]
-        if visible:
-            h = min(visible, key=lambda h: (w.dist(z.pos, h.pos), h.pid))
-            goal = h.pos
-            st["last"] = (h.pos, t)
-        elif "heard" in st and t - st["heard"][1] <= 6:
-            goal = st["heard"][0]
-        elif "last" in st and t - st["last"][1] <= 30:
-            goal = st["last"][0]
-        if goal is None:
-            opts = [(z.pos[0] + dx, z.pos[1] + dy) for dx, dy in DIR_VEC.values()]
-            opts = [o for o in opts if w.passable(o)]
-            if opts:
-                self._zmove(z, opts[rz.randrange(len(opts))], "vagando")
-            return
-        step = w.next_step(z.pos, goal)
-        if step is not None:
-            self._zmove(z, step, "perseguindo" if visible else "seguindo_som")
-            return
-        b = w.building_of(goal)
-        if b is not None and b.door_closed():
-            if w.dist(z.pos, b.door) <= 1:
-                b.door_hp -= 1
-                inside = self.occupants(b.bid)
-                for q in inside:
-                    self.pending_heard.setdefault(q.pid, []).append(
-                        Heard("batidas", None, f"batidas fortes na porta da {b.name}"))
-                self.log.emit(t, z.pid, "batidas", {"predio": b.bid, "porta_hp": b.door_hp}, status="engine",
-                              visible_to=[q.pid for q in inside])
-                if b.door_hp <= 0:
-                    b.broken, b.locked, b.barricades = True, False, 0
-                    seen = [q.pid for q in inside]
-                    for q in inside:
-                        self.pending_witnessed.setdefault(q.pid, []).append(f"a porta da {b.name} foi arrombada")
-                    self.log.emit(t, z.pid, "porta_arrombada", {"predio": b.bid}, status="engine", visible_to=seen)
-            else:
-                nxt = w.next_step(z.pos, b.outside_door())
-                if nxt:
-                    self._zmove(z, nxt, "indo_a_porta")
+    # ------------------------------------------------------- portas e portões
+    def hit_door(self, b, actor: str, noise: str, damage: int = 1) -> bool:
+        """Golpe numa porta fechada. Devolve True se ela foi arrombada."""
+        t = self.tick
+        b.door_hp -= damage
+        inside = self.occupants(b.bid)
+        for q in inside:
+            self.pending_heard.setdefault(q.pid, []).append(Heard("batidas", None, f"{noise} na porta da {b.name}"))
+        self.log.emit(t, actor, "batidas", {"predio": b.bid, "porta_hp": b.door_hp}, status="engine",
+                      visible_to=[q.pid for q in inside])
+        if b.door_hp <= 0:
+            b.broken, b.locked, b.barricades = True, False, 0
+            seen = [q.pid for q in inside]
+            for q in inside:
+                self.pending_witnessed.setdefault(q.pid, []).append(f"a porta da {b.name} foi arrombada")
+            self.log.emit(t, actor, "porta_arrombada", {"predio": b.bid}, status="engine", visible_to=seen)
+            return True
+        return False
 
-    def _zmove(self, z: Person, pos: tuple[int, int], why: str) -> None:
-        if pos == z.pos:
-            return
-        z.pos = pos
-        self.log.emit(self.tick, z.pid, "mover_atacante", {"pos": list(pos), "motivo": why}, status="engine")
+    def gate_action(self, p: Person, g, a: str) -> tuple[bool, str, dict, list[str]]:
+        if g.broken:
+            return False, f"O {g.name} foi arrombado e não fecha mais.", {}, []
+        if p.pid not in g.key_holders:
+            return False, f"Você não tem autorização para mexer no {g.name}.", {}, []
+        seen = [q.pid for q in self.witnesses(g.pos) if q.pid != p.pid]
+        if a in ("trancar_porta", "barricar"):
+            if g.locked:
+                return False, f"O {g.name} já está fechado.", {}, []
+            g.locked, g.door_hp = True, g.hp_max
+            return True, f"Você fechou o {g.name}.", {"portao": g.gid}, seen
+        if not g.locked:
+            return False, f"O {g.name} já está aberto.", {}, []
+        g.locked = False
+        return True, f"Você abriu o {g.name}.", {"portao": g.gid}, seen
 
     # ------------------------------------------------------------ progressão
-    def progress(self) -> None:
-        t = self.tick
-        for p in sorted(self.people.values(), key=lambda q: q.pid):
-            if p.status == INCUBATING and p.turn_at is not None and t >= p.turn_at:
-                p.status = ZOMBIE
-                seen = self.witness(lambda o: f"{self.label(o, p)} desabou no chão e depois se levantou",
-                                    p.pos, exclude=(p.pid,))
-                self.log.emit(t, p.pid, "transformacao", {"pos": list(p.pos)}, status="engine", visible_to=seen)
-            elif p.status == DEAD and p.reanimate_at is not None and t >= p.reanimate_at:
-                p.status, p.reanimate_at = ZOMBIE, None
-                seen = self.witness(lambda o: f"{self.label(o, p)}, que estava caído, se levantou",
-                                    p.pos, exclude=(p.pid,))
-                self.log.emit(t, p.pid, "transformacao", {"pos": list(p.pos), "reanimado": True},
-                              status="engine", visible_to=seen)
-
     def close_proposals(self) -> None:
         t = self.tick
         for pr in self.proposals.values():
@@ -554,6 +532,7 @@ class Simulation:
     # -------------------------------------------------------------------- tick
     def step(self) -> None:
         t = self.tick
+        self.cenario.inicio_turno()
         humans = self.acting_humans()
         obs = {p.pid: self.perceive(p) for p in humans}
         order = [p.pid for p in humans]
@@ -579,12 +558,8 @@ class Simulation:
             if intent.perigo is not None and abs(intent.perigo - self.danger_logged.get(pid, 0.0)) >= 0.1:
                 self.danger_logged[pid] = intent.perigo
                 self.log.emit(t, pid, "crenca", {"perigo": intent.perigo}, status="engine", visible_to=[pid])
-        zombies = [z for z in sorted(self.people.values(), key=lambda q: q.pid) if z.status == ZOMBIE]
-        self.rng["order"].shuffle(zombies)
-        for z in zombies:
-            if z.status == ZOMBIE:
-                self.zombie_act(z)
-        self.progress()
+        self.cenario.depois_das_acoes()
+        self.cenario.progresso()
         self.close_proposals()
         if self.cfg.snapshot_every and t % self.cfg.snapshot_every == 0:
             self.log.save_snapshot(t, self.snapshot())
@@ -594,9 +569,13 @@ class Simulation:
     def run(self, ticks: int | None = None, stop_when_empty: bool = True) -> None:
         for _ in range(ticks if ticks is not None else self.cfg.ticks):
             self.step()
-            if stop_when_empty and not self.acting_humans():
+            if (stop_when_empty and not self.acting_humans()) or self.cenario.deve_parar():
                 break
-        self.log.emit(self.tick, None, "fim", self.census(), status="engine")
+        fim = self.census()
+        ind = self.cenario.indicadores()
+        if ind:
+            fim["indicadores"] = ind
+        self.log.emit(self.tick, None, "fim", fim, status="engine")
         self.log.commit()
 
     def snapshot(self, observer_view: bool = True) -> dict:
@@ -604,7 +583,7 @@ class Simulation:
         w = self.world
         return {
             "versao": 1, "run_id": self.run_id, "tick": self.tick,
-            "relogio": self.time_text(self.tick)[0], "condicao": self.cfg.condition,
+            "relogio": self.time_text(self.tick)[0], "cenario": self.cfg.cenario, "condicao": self.cfg.condition,
             "pessoas": [{"id": p.pid, "nome": p.name, "pos": list(p.pos), "estado": p.status,
                          "ferido": p.wounded, "perigo": p.danger if not p.is_outsider else None,
                          "forasteiro": p.is_outsider}
@@ -615,6 +594,7 @@ class Simulation:
                            "procedimento": pr.procedure, "status": pr.status, "votos": dict(pr.votes),
                            "elegiveis": pr.eligible} for pr in self.proposals.values()],
             "censo": self.census(),
+            "indicadores": self.cenario.indicadores(),
             "rng": {k: repr(v.getstate()[1][:2]) for k, v in self.rng.items()} if observer_view else None,
         }
 
@@ -622,4 +602,5 @@ class Simulation:
         locals_ = [p for p in self.people.values() if not p.is_outsider]
         count = {s: sum(p.status == s for p in locals_) for s in (HUMAN, INCUBATING, ZOMBIE, DEAD, DESTROYED)}
         sheltered = sum(1 for p in locals_ if p.alive_human and (b := self.world.building_of(p.pos)) and b.door_closed())
-        return {"tick": self.tick, **count, "abrigados": sheltered, "populacao": len(locals_)}
+        return {"tick": self.tick, **count, "abrigados": sheltered, "populacao": len(locals_),
+                **self.cenario.censo_extra()}

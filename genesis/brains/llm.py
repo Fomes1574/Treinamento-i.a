@@ -31,6 +31,37 @@ Use nomes e descrições exatamente como aparecem em "Você vê". Em "perigo" di
 quão perigosa você acha que a cidade está agora.
 Responda APENAS com um objeto JSON neste esquema: {schema}"""
 
+# Prompt genérico para qualquer outro cenário: o mundo e as ações vêm do próprio cenário.
+SYSTEM_TEMPLATE_GERAL = """{persona}
+{mundo}
+Você só sabe o que viu, ouviu, leu nas notícias ou lembra; não presuma o que não observou.
+Cada turno dura {duracao}. A cada turno escolha UMA ação. O mundo decide se ela dá certo e diz o resultado.
+Ações possíveis:
+{acoes}
+Você é livre: pode trabalhar, ajudar, negociar, mentir, roubar, propor regras, começar projetos ou
+fazer qualquer outra coisa com acao_livre. Use nomes e descrições exatamente como aparecem em "Você vê".
+Responda APENAS com um objeto JSON neste esquema: {schema}"""
+
+
+def duracao_turno(turnos_por_dia: int) -> str:
+    minutos = round(1440 / max(1, turnos_por_dia))
+    if minutos >= 1440 and minutos % 1440 == 0:
+        dias = minutos // 1440
+        return "1 dia" if dias == 1 else f"{dias} dias"
+    if minutos >= 60 and minutos % 60 == 0:
+        return "1 hora" if minutos == 60 else f"{minutos // 60} horas"
+    return f"{minutos} minutos"
+
+
+def _call(client, system: str, prompt: str, seed: int, schema: dict):
+    """Clientes reais aceitam `schema`; clientes de teste antigos, não."""
+    import inspect
+    try:
+        accepts = "schema" in inspect.signature(client.complete).parameters
+    except (TypeError, ValueError):
+        accepts = False
+    return client.complete(system, prompt, seed, schema=schema) if accepts else client.complete(system, prompt, seed)
+
 
 def extract_json(text: str) -> dict:
     text = text.strip()
@@ -50,8 +81,8 @@ class OllamaClient:
         self.num_ctx = num_ctx
         self.num_predict = num_predict
 
-    def complete(self, system: str, prompt: str, seed: int) -> tuple[str, int | None, int | None]:
-        body = {"model": self.model, "stream": False, "format": intent_json_schema(), "think": False,
+    def complete(self, system: str, prompt: str, seed: int, schema: dict | None = None) -> tuple[str, int | None, int | None]:
+        body = {"model": self.model, "stream": False, "format": schema or intent_json_schema(), "think": False,
                 "options": {"seed": seed, "temperature": self.temperature, "num_ctx": self.num_ctx,
                             "num_predict": self.num_predict},
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
@@ -74,10 +105,10 @@ class OpenAICompatClient:
         self.key = os.environ.get("OPENAI_API_KEY", "nao-usado")
         self.temperature = temperature
 
-    def complete(self, system: str, prompt: str, seed: int):
+    def complete(self, system: str, prompt: str, seed: int, schema: dict | None = None):
         body = {"model": self.model, "temperature": self.temperature, "seed": seed,
                 "response_format": {"type": "json_schema",
-                                    "json_schema": {"name": "Intent", "schema": intent_json_schema()}},
+                                    "json_schema": {"name": "Intent", "schema": schema or intent_json_schema()}},
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
         req = urllib.request.Request(f"{self.base_url}/chat/completions", data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json",
@@ -99,7 +130,7 @@ class ClaudeClient:
         self.model = model
         self.temperature = temperature
 
-    def complete(self, system: str, prompt: str, seed: int):
+    def complete(self, system: str, prompt: str, seed: int, schema: dict | None = None):
         msg = self.client.messages.create(model=self.model, max_tokens=500, temperature=self.temperature,
                                           system=system, messages=[{"role": "user", "content": prompt}])
         text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
@@ -129,7 +160,8 @@ def make_client(spec: str):
 
 
 # ---------------------------------------------------------------- cérebro
-PROMPT_VERSION = 2
+PROMPT_VERSION = 2          # surto (mantido para o cache antigo continuar válido)
+PROMPT_VERSION_GERAL = 1    # demais cenários
 
 
 class LLMBrain:
@@ -160,13 +192,28 @@ class LLMBrain:
         self.origin: dict[str, str] = {}
         self.stats = {"llm": 0, "cache": 0, "falha_transporte": 0, "falha_parse": 0, "plano": 0, "rotina": 0}
 
+    def system_prompt(self, persona: Persona, obs: Observation) -> tuple[str, dict, int]:
+        if obs.cenario == "surto":
+            schema = intent_json_schema()
+            return (SYSTEM_TEMPLATE.format(persona=persona.describe(), schema=json.dumps(schema, ensure_ascii=False)),
+                    schema, PROMPT_VERSION)
+        from ..intent import ACTION_HELP
+        acoes = obs.acoes or list(ACTION_HELP)
+        schema = intent_json_schema(acoes)
+        mundo = "Você vive numa cidade pequena. O que todos na cidade sabem aparece em \"O que todos sabem\"."
+        system = SYSTEM_TEMPLATE_GERAL.format(
+            persona=persona.describe(), mundo=mundo, duracao=duracao_turno(obs.turnos_por_dia),
+            acoes="\n".join(f"- {ACTION_HELP.get(a, a)}" for a in acoes),
+            schema=json.dumps(schema, ensure_ascii=False))
+        return system, schema, PROMPT_VERSION_GERAL
+
     def _should_call(self, persona: Persona, obs: Observation) -> bool:
         pid, t = persona.pid, obs.tick
-        day = t // 144
+        day = t // max(1, obs.turnos_por_dia)
         if self.calls_today.get((pid, day), 0) >= self.max_calls_per_day:
             return False
         urgent = bool(obs.witnessed) or any(h.to_me or h.kind == "batidas" for h in obs.heard) \
-            or any(not p.get("meu_voto") for p in obs.proposals) or "mordeu" in obs.last_result
+            or any(not p.get("meu_voto") for p in obs.proposals) or "mordeu" in obs.last_result or bool(obs.news)
         if urgent:
             return True
         if t - self.last_call.get(pid, -99) < self.min_gap:
@@ -181,7 +228,10 @@ class LLMBrain:
         if origin == "plano":
             return plan.model_copy(update={"pensamento": "(seguindo o plano)",
                                            "perigo": self.last_danger.get(persona.pid)})
-        it = self.routine._routine(persona, obs, self.routine._st(persona))
+        if obs.cenario != "surto":
+            it = self.routine.decide(persona, obs)
+        else:
+            it = self.routine._routine(persona, obs, self.routine._st(persona))
         it.perigo = self.last_danger.get(persona.pid)
         return it
 
@@ -192,15 +242,15 @@ class LLMBrain:
             if plan and plan.acao == "ir_para" and obs.inside != plan.destino and "trancada" not in obs.last_result:
                 return self._fallback(persona, obs, "plano")
             return self._fallback(persona, obs, "rotina")
-        system = SYSTEM_TEMPLATE.format(persona=persona.describe(),
-                                        schema=json.dumps(intent_json_schema(), ensure_ascii=False))
+        system, schema, version = self.system_prompt(persona, obs)
         prompt = render(obs, "")
         seed = (self.seed * 1_000_003 + obs.tick * 131 + zlib.crc32(pid.encode())) % 2**31
         params = {"model": self.model_tag, "seed": seed, "temperature": self.temperature,
-                  "prompt_version": PROMPT_VERSION, "schema_version": 1}
+                  "prompt_version": version, "schema_version": 1}
         key = hashlib.sha256(json.dumps([params, system, prompt], ensure_ascii=False).encode()).hexdigest()
         self.last_call[pid] = obs.tick
-        self.calls_today[(pid, obs.tick // 144)] = self.calls_today.get((pid, obs.tick // 144), 0) + 1
+        day = obs.tick // max(1, obs.turnos_por_dia)
+        self.calls_today[(pid, day)] = self.calls_today.get((pid, day), 0) + 1
         text = self.log.cached_response(key)
         from_cache = text is not None
         in_tok = out_tok = None
@@ -208,7 +258,7 @@ class LLMBrain:
         t0 = time.monotonic()
         if not from_cache:
             try:
-                text, in_tok, out_tok = self.client.complete(system, prompt, seed)
+                text, in_tok, out_tok = _call(self.client, system, prompt, seed, schema)
             except LookupError:
                 raise
             except Exception as e:  # transporte: rede, timeout, servidor fora do ar
@@ -222,6 +272,8 @@ class LLMBrain:
         try:
             intent = Intent.model_validate(extract_json(text))
             ok = True
+            if obs.acoes and intent.acao not in obs.acoes:
+                raise ValueError("ação fora deste mundo")
         except (ValidationError, ValueError, json.JSONDecodeError, TypeError) as e:
             intent, ok, error = None, False, f"{type(e).__name__}"[:300]
         self.log.log_llm(obs.tick, pid, key, self.model_tag, full_prompt, text, transport_ok=True, parsed_ok=ok,

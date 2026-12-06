@@ -1,7 +1,7 @@
 # Guia de colaboração: como trabalhar no Projeto Genesis
 
 > Para o ChatGPT, outro Claude ou qualquer pessoa que for mexer neste repositório.
-> Leia isto inteiro antes do primeiro commit. Atualizado em 5 de dezembro de 2026.
+> Leia isto inteiro antes do primeiro commit. Atualizado em 6 de dezembro de 2026.
 
 ## 1. Regra número 1: tudo fica na `main`
 
@@ -19,7 +19,7 @@
 
 ```bash
 pip install pydantic pytest          # uma vez
-python -m pytest -q                  # tem que passar tudo (hoje: 49 testes)
+python -m pytest -q                  # tem que passar tudo (hoje: 92 testes)
 node tests/visual/teste_visual.js    # se mexeu em studio/ (precisa de Node + Playwright)
 ```
 
@@ -40,9 +40,12 @@ Mensagem de commit em português, no formato `tipo(área): o que mudou`. Exemplo
 | `PROXIMO_PASSO.md` | Próxima tarefa concreta (teste com LLM local) | Atualize ao concluir |
 | `docs/` | Hardware, este guia | — |
 | `reports/`, `research_notes/` | Pesquisas, sempre em Markdown | — |
-| `genesis_zumbi/` | **Motor** em Python: a autoridade sobre os fatos | Testes em `tests/` |
-| `genesis_zumbi/export.py` | Contrato motor → interface `genesis-replay` v1 | Mudou? Suba a versão |
-| `genesis_zumbi/serve.py` | Servidor local (somente 127.0.0.1) que liga o Studio ao motor | — |
+| `genesis/` | **Motor** em Python: a autoridade sobre os fatos | Testes em `tests/` |
+| `genesis/cenarios/` | Universos plugáveis: `base.py` (ganchos), `surto.py`, `sociedade.py` (escassez, meteoro, inflação, muro) | Leia `docs/CENARIOS.md` |
+| `cenarios/` | Cenários do usuário em JSON (sem código) | — |
+| `genesis/lote.py` | Muitas execuções: cenários × variantes × sementes × varreduras | — |
+| `genesis/export.py` | Contrato motor → interface `genesis-replay` v2 | Mudou? Suba a versão |
+| `genesis/serve.py` | Servidor local (somente 127.0.0.1) que liga o Studio ao motor | — |
 | `studio/index.html` | Studio: páginas, navegação, configuração | — |
 | `studio/observatorio.js` | Observatório, Agentes e Resultados reais (lê o contrato) | — |
 | `studio/blender/cidade_motor.py` | Gera a arte da cidade **a partir do mapa do motor** | — |
@@ -55,16 +58,24 @@ Mensagem de commit em português, no formato `tipo(área): o que mudou`. Exemplo
 
 ```bash
 # Motor pela linha de comando
-python -m genesis_zumbi.run --seed 1002 --report saida/exemplo.md
-python -m genesis_zumbi.experimento --seeds 10 --out resultados/experimento_mock_10sementes.md
+python -m genesis.run --seed 1002 --report saida/exemplo.md
+python -m genesis.experimento --seeds 10 --out resultados/experimento_mock_10sementes.md
 
 # Studio sem servidor: abra studio/index.html (mostra replays gravados)
 # Studio ligado ao motor (simulações novas, ao vivo):
-python -m genesis_zumbi.serve          # abre http://127.0.0.1:8765/
+python -m genesis.serve          # abre http://127.0.0.1:8765/
 
-# Regenerar replays embutidos depois de mudar o motor
-python -m genesis_zumbi.export --seed 1002 --condition zombie_visible      --out studio/data/demo_zumbi_visivel.js
-python -m genesis_zumbi.export --seed 1002 --condition control_no_symptoms --out studio/data/demo_controle.js
+# Qualquer cenário
+python -m genesis.run --listar
+python -m genesis.run --cenario muro --variante fechados --param fracao_rica=0.2
+python -m genesis.lote --cenarios todos --sementes 5 --ticks 365
+
+# Regenerar replays embutidos e o catálogo depois de mudar o motor
+python -m genesis.export --seed 1002 --variante zombie_visible      --out studio/data/demo_zumbi_visivel.js
+python -m genesis.export --seed 1002 --variante control_no_symptoms --out studio/data/demo_controle.js
+python -m genesis.export --cenario meteoro --variante aviso_curto --seed 1 --passo 1 --out studio/data/demo_meteoro.js
+for c in escassez inflacao muro; do python -m genesis.export --cenario $c --seed 1 --ticks 730 --passo 2 --out studio/data/demo_$c.js; done
+python -m genesis.cenarios --js studio/data/catalogo.js
 
 # Regenerar a arte (Blender 4.2+ instalado, ou o módulo bpy)
 blender --background --python studio/blender/cidade_motor.py
@@ -78,19 +89,21 @@ blender --background --python studio/blender/cidade_motor.py
 2. **Ninguém é onisciente.** Um habitante só recebe o que percebeu (`perception.py`). O modo observador do Studio
    vê tudo, mas isso nunca vai para um prompt.
 3. **O motor não escreve "zumbi".** Se um agente usar a palavra por conta própria, isso é um dado medido
-   (`t_first_label`).
-4. **A interface não inventa.** Tudo o que o Studio mostra vem do contrato `genesis-replay`. Dados de exemplo
+   (`t_first_label`). Vale para qualquer cenário: o texto dos agentes não traz rótulos que entreguem a resposta.
+4. **O zumbi é só um cenário.** Regras de um universo ficam no cenário (`genesis/cenarios/`), nunca espalhadas no
+   núcleo. Ao mexer no núcleo, os digests do surto (sementes 1002 e 7) não podem mudar sem justificativa.
+5. **A interface não inventa.** Tudo o que o Studio mostra vem do contrato `genesis-replay`. Dados de exemplo
    precisam estar rotulados como exemplo.
-5. **Mudou o mapa do motor (`world.py`)?** Rode `studio/blender/cidade_motor.py` de novo. Ele lê o mapa do motor e
+6. **Mudou o mapa do motor (`world.py`)?** Rode `studio/blender/cidade_motor.py` de novo. Ele lê o mapa do motor e
    recalibra a projeção. Não edite `cidade_motor.json` à mão.
-6. **Mudou o formato de `export.py`?** Suba `CONTRACT_VERSION`, ajuste `observatorio.js` e
+7. **Mudou o formato de `export.py`?** Suba `CONTRACT_VERSION`, ajuste `observatorio.js` e
    `tests/test_contrato_servidor.py`.
-7. **Determinismo.** Mesma semente gera o mesmo registro (`log.digest()`). Otimizações não podem mudar resultados
+8. **Determinismo.** Mesma semente gera o mesmo registro (`log.digest()`). Otimizações não podem mudar resultados
    sem avisar. Se mudarem, regenere `resultados/` e explique no commit.
-8. **Sem segredos.** Chaves só em variáveis de ambiente. O servidor só escuta em `127.0.0.1`.
-9. **Honestidade.** Separe o que foi medido do que é interpretação. Uma semente é um caso, não uma conclusão.
+9. **Sem segredos.** Chaves só em variáveis de ambiente. O servidor só escuta em `127.0.0.1`.
+10. **Honestidade.** Separe o que foi medido do que é interpretação. Uma semente é um caso, não uma conclusão.
 
-## 6. Contrato `genesis-replay` v1 (resumo)
+## 6. Contrato `genesis-replay` v2 (resumo)
 
 ```text
 {contrato, versao, meta{run_id, semente, condicao, cerebro, hora_inicial, minutos_por_turno, turnos, cenario},
@@ -100,6 +113,10 @@ blender --background --python studio/blender/cidade_motor.py
          portas[[trancada, barricadas, arrombada]...], censo{...}}],
  eventos[{seq, t, tipo, ator, texto, testemunhas}], leis[...], marcos{...}, resumo{...}, lembrancas{pid:[...]}}
 status: 0 humano · 1 infectado · 2 atacante · 3 morto · 4 destruído
+v2 acrescenta: universo{id, nome, descricao, variante, variante_ajuda, mundo[], acoes[], indicadores_destaque[],
+  campos_pessoa[], params{}}, meta.passo (1 quadro a cada N turnos), mapa.muros[[x,y]], mapa.portoes[{id,nome,pos}],
+  predios[].distrito, pessoas[].distrito e, por quadro, ind{indicador: valor}, x[[valores de campos_pessoa]...],
+  portoes[[trancado, arrombado, resistencia]...]
 ```
 
 Calibração da arte: `pixel = origem + x·ex + y·ey + z·ez`, com x e y em células do motor (centro da célula = +0,5)

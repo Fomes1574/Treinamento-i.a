@@ -1,15 +1,26 @@
 # Genesis Studio v0.3
 
-Interface local do Projeto Genesis. Os dados vêm do motor (`genesis_zumbi`) e a arte vem do Blender, gerada a partir
+Interface local do Projeto Genesis. Os dados vêm do motor (`genesis`) e a arte vem do Blender, gerada a partir
 do mesmo mapa. Não usa CDN, credenciais nem API externa.
 
 ## Executar
 
-- **Só assistir:** abra `studio/index.html`. O Observatório carrega dois replays reais embutidos
-  (`data/demo_zumbi_visivel.js` e `data/demo_controle.js`, semente 1002).
-- **Com o motor ao vivo:** na raiz, rode `python -m genesis_zumbi.serve` e abra http://127.0.0.1:8765/. No
-  Observatório, em "Motor local", escolha semente, população (até 300), condição e cérebro (mock ou Ollama) e
-  clique em "Nova simulação no motor". O servidor só escuta em 127.0.0.1.
+- **Só assistir:** abra `studio/index.html`. O Observatório carrega replays reais embutidos: surto zumbi
+  (`data/demo_zumbi_visivel.js`, `data/demo_controle.js`), meteoro (aviso curto), escassez, inflação e muro
+  (`data/demo_*.js`), além do catálogo de cenários (`data/catalogo.js`).
+- **Com o motor ao vivo:** na raiz, rode `python -m genesis.serve` e abra http://127.0.0.1:8765/. No
+  Observatório, em "Motor local", escolha **cenário, variante e parâmetros do mundo**, semente, população
+  (até 300), turnos e cérebro (mock ou Ollama) e clique em "Nova simulação no motor". O servidor só escuta em
+  127.0.0.1.
+
+Nos cenários de sociedade, o Observatório mostra:
+
+- os indicadores do cenário (estatísticas e gráfico);
+- o que todos sabem;
+- comida, dinheiro e saúde de cada habitante (a cor indica a saúde);
+- muros e portões (abertos, fechados ou arrombados) e notícias.
+
+Em Resultados há a comparação entre cenários e a aba **Simulações disponíveis**.
 
 ## Páginas
 
@@ -25,7 +36,7 @@ roda do mouse para zoom, arrastar para mover, luz automática/dia/noite e clique
 
 ## Arte (Blender)
 
-`blender/cidade_motor.py` importa `genesis_zumbi.world` e constrói os 12 prédios, ruas e portas nas posições do
+`blender/cidade_motor.py` importa `genesis.world` e constrói os 12 prédios, ruas e portas nas posições do
 motor. Renderiza dia e noite (WEBP com fundo transparente) e grava `assets/cidade_motor.json/.js` com a projeção
 grade → pixel. Se o mapa do motor mudar, rode o script de novo:
 

@@ -9,7 +9,7 @@
  *  - reproduzir/turno/voltar/início/linha do tempo/velocidade mudam o quadro;
  *  - clicar num habitante e num prédio abre o inspetor certo;
  *  - trocar de execução, filtros, eventos clicáveis, zoom, luz e teclado funcionam;
- *  - em modo servidor (python -m genesis_zumbi.serve) uma simulação nova roda até o fim;
+ *  - em modo servidor (python -m genesis.serve) uma simulação nova roda até o fim;
  *  - layout estreito (celular) não estoura a largura.
  */
 'use strict';
@@ -161,6 +161,52 @@ async function staticSuite(browser) {
   check(errors.length === 0, 'nenhum erro no console' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await page.close();
 
+  console.log('\n[1b] Cenários de sociedade (replays embutidos)');
+  const sc = await openPage(browser, 'file://' + path.join(ROOT, 'studio', 'index.html'));
+  const sp = sc.page;
+  await sp.click('[data-page=world]'); await sp.waitForTimeout(600);
+  const keys = await sp.evaluate(() => Object.keys(window.GENESIS_RUNS));
+  for (const k of ['meteoro-aviso_curto-1', 'escassez-padrao-1', 'inflacao-inflacao_20-1', 'muro-controlados-1']) check(keys.includes(k), 'replay ' + k + ' embutido');
+  await sp.selectOption('#obsRun', 'muro-controlados-1'); await sp.waitForTimeout(500);
+  await setTimeline(sp, 120);
+  let sd = await dbg(sp);
+  check(sd.key === 'muro-controlados-1', 'troca para o cenário do muro');
+  const stats = await sp.textContent('.obs-stats');
+  check(stats.includes('Vivos') && stats.includes('Comida · periferia'), 'estatísticas mostram indicadores do cenário');
+  check(/Ano \d · dia \d+/.test(await sp.textContent('#obsClock')), 'relógio em anos e dias');
+  check((await sp.textContent('#obsInspector')).includes('Indicadores agora'), 'inspetor mostra indicadores globais');
+  check(await canvasVariance(sp, 'obsCanvas') > 50, 'mapa com muro desenhado');
+  check(await canvasVariance(sp, 'censusCanvas') > 5, 'gráfico de indicadores desenhado');
+  await sp.screenshot({ path: path.join(OUT, 'cenario_muro.png') });
+  const who = await sp.evaluate(() => {
+    const r = window.GENESIS_RUNS['muro-controlados-1'], O = window.GENESIS_OBS;
+    const f = r.frames[O.fi];
+    const i = f.p.findIndex(q => q[2] === 0);
+    return r.pessoas[Math.max(0, i)].id;
+  });
+  await sp.evaluate(pid => { window.GENESIS_OBS.sel = pid; }, who);
+  await sp.click('[data-obs=step]'); await sp.waitForTimeout(200);
+  const insp = await sp.textContent('#obsInspector');
+  check(insp.includes('Comida') && insp.includes('Dinheiro') && insp.includes('Saúde'), 'inspetor do habitante mostra comida, dinheiro e saúde');
+  check((await sp.textContent('#obsTimelineBox')).includes('Leis e projetos'), 'filtros da linha do tempo do cenário');
+  await sp.selectOption('#obsRun', 'meteoro-aviso_curto-1'); await sp.waitForTimeout(400);
+  await setTimeline(sp, 366);
+  const feed = await sp.evaluate(() => window.GENESIS_RUNS['meteoro-aviso_curto-1'].eventos.some(e => e.tipo === 'impacto'));
+  check(feed, 'replay do meteoro registra o impacto');
+  await sp.screenshot({ path: path.join(OUT, 'cenario_meteoro.png') });
+  await sp.click('[data-page=agents]'); await sp.waitForTimeout(300);
+  check((await sp.textContent('main')).includes('Recursos agora'), 'página Agentes mostra recursos no cenário de sociedade');
+  await sp.click('[data-page=results]'); await sp.waitForTimeout(200);
+  await sp.click('[data-result=mock]'); await sp.waitForTimeout(150);
+  check((await sp.textContent('main')).includes('Cenários de sociedade'), 'resultados comparam cenários de sociedade');
+  await sp.screenshot({ path: path.join(OUT, 'resultados_sociedade.png'), fullPage: true });
+  await sp.click('[data-result=cenarios]'); await sp.waitForTimeout(150);
+  const cards = await sp.$$('.obs-cats .panel');
+  check(cards.length >= 8, 'catálogo lista ' + cards.length + ' simulações');
+  await sp.screenshot({ path: path.join(OUT, 'resultados_catalogo.png'), fullPage: true });
+  check(sc.errors.length === 0, 'nenhum erro no console (cenários)' + (sc.errors.length ? ': ' + sc.errors.join(' | ') : ''));
+  await sp.close();
+
   console.log('\n[2] Layout estreito (390 px)');
   const m = await openPage(browser, 'file://' + path.join(ROOT, 'studio', 'index.html'), { width: 390, height: 844 });
   await m.page.evaluate(() => go('world')); await m.page.waitForTimeout(700);
@@ -178,7 +224,7 @@ async function serverSuite(browser) {
   console.log('\n[3] Modo servidor (motor ao vivo)');
   const port = await freePort();
   const py = process.env.PYTHON || 'python3';
-  const proc = spawn(py, ['-m', 'genesis_zumbi.serve', '--port', String(port)], { cwd: ROOT, stdio: 'ignore' });
+  const proc = spawn(py, ['-m', 'genesis.serve', '--port', String(port)], { cwd: ROOT, stdio: 'ignore' });
   try {
     let up = false;
     for (let i = 0; i < 50 && !up; i++) { try { const r = await fetch('http://127.0.0.1:' + port + '/api/ping'); up = r.ok; } catch { await wait(200); } }
@@ -204,6 +250,20 @@ async function serverSuite(browser) {
     await page.click('[data-obs=play]');
     const pop = await page.evaluate(() => window.GENESIS_RUNS['ao-vivo'].pessoas.filter(p => !p.forasteiro).length);
     check(pop === 15, 'população pedida respeitada (' + pop + ')');
+    // simulação de outro cenário, com variante e parâmetro escolhidos no formulário
+    await page.selectOption('#lvCen', 'meteoro'); await page.waitForTimeout(200);
+    await page.selectOption('#lvVar', 'aviso_curto'); await page.waitForTimeout(200);
+    await page.click('.obs-params summary');
+    await page.fill('[data-param=capacidade_abrigo]', '12');
+    await page.fill('#lvPop', '12'); await page.fill('#lvTicks', '40');
+    await page.click('[data-obs=liveNew]');
+    await page.waitForFunction(() => { const r = window.GENESIS_RUNS['ao-vivo']; return r && r.universo && r.universo.id === 'meteoro'; }, null, { timeout: 30000 });
+    const u = await page.evaluate(() => { const r = window.GENESIS_RUNS['ao-vivo']; return { v: r.universo.variante, cap: r.universo.params.capacidade_abrigo, t: r.meta.turnos }; });
+    check(u.v === 'aviso_curto' && u.cap === 12 && u.t === 40, 'formulário cria meteoro/aviso_curto com parâmetro e turnos (' + JSON.stringify(u) + ')');
+    await page.click('[data-obs-speed="12"]'); await page.click('[data-obs=play]'); await page.waitForTimeout(4000); await page.click('[data-obs=play]');
+    d = await dbg(page); check(d.frames > 10, 'meteoro ao vivo avança (' + d.frames + ' quadros)');
+    check((await page.textContent('.obs-stats')).includes('Anos até o impacto'), 'estatísticas ao vivo do meteoro');
+    await page.screenshot({ path: path.join(OUT, 'ao_vivo_meteoro.png') });
     check(errors.length === 0, 'nenhum erro no console (servidor)' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await page.close();
   } finally { proc.kill(); }

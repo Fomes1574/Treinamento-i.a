@@ -1,6 +1,6 @@
 """Protocolo: várias sementes pareadas x condições, com tabela comparativa.
 
-  python -m genesis_zumbi.experimento --seeds 10 --out resultados/experimento_mock.md
+  python -m genesis.experimento --seeds 10 --out resultados/experimento_mock.md
 """
 from __future__ import annotations
 

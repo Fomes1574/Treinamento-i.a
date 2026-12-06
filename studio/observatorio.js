@@ -1,9 +1,9 @@
 /* Genesis Studio · Observatório real.
  *
- * Consome o contrato "genesis-replay" v1 gerado pelo motor Python (genesis_zumbi/export.py)
+ * Consome o contrato "genesis-replay" (v1 e v2) gerado pelo motor Python (genesis/export.py)
  * e desenha a cidade renderizada no Blender (studio/blender/cidade_motor.py) com uma camada
  * calibrada: pixel = origem + x*ex + y*ey + z*ez. A interface nunca altera o mundo; no modo
- * ao vivo ela só pede turnos ao servidor local (genesis_zumbi/serve.py, somente 127.0.0.1).
+ * ao vivo ela só pede turnos ao servidor local (genesis/serve.py, somente 127.0.0.1).
  *
  * Carregado depois do script principal de index.html: reaproveita head/stat/panel/tag/esc/icon
  * e substitui as páginas world, agents e results.
@@ -20,8 +20,23 @@
     porta_arrombada: ['Porta arrombada', 'bad'], batidas: ['Batidas', 'warn'], avistamento: ['Avistamento', 'warn'],
     gritar: ['Grito', 'warn'], falar: ['Fala', ''], trancar_porta: ['Tranca', 'ok'], destrancar_porta: ['Destranca', ''],
     barricar: ['Barricada', 'ok'], fugir: ['Fuga', 'warn'], atacar: ['Ataque', 'bad'], propor_regra: ['Proposta', 'law'],
-    votar: ['Voto', 'law'], votacao_encerrada: ['Votação', 'law']
+    votar: ['Voto', 'law'], votacao_encerrada: ['Votação', 'law'],
+    anuncio: ['Notícia', 'warn'], relatorio: ['Relatório', 'warn'], mudanca_mundo: ['Mudança no mundo', 'warn'],
+    impacto: ['Impacto', 'bad'], roubar: ['Roubo', 'bad'], forcar_porta: ['Forçou', 'bad'], portao_arrombado: ['Portão arrombado', 'bad'],
+    dar: ['Doação', 'ok'], projeto: ['Projeto', 'law'], projeto_concluido: ['Projeto pronto', 'law'], acao_livre: ['Ação livre', '']
   };
+  const IND_LABEL = {
+    ano: 'Ano', indice_precos: 'Índice de preços', preco_comida: 'Preço da ração', estoque_mercados: 'Estoque nos mercados',
+    mercados_abertos: 'Mercados abertos', comida_media: 'Comida média (rações)', dinheiro_mediano: 'Dinheiro mediano',
+    salario_real: 'Salário real (rações/dia)', famintos: 'Famintos', mortes_fome: 'Mortes por fome', gini_riqueza: 'Gini da riqueza',
+    roubos: 'Roubos', doacoes: 'Doações', acoes_livres: 'Ações livres', projetos_concluidos: 'Projetos concluídos',
+    reserva_anos: 'Reserva (anos)', anos_para_impacto: 'Anos até o impacto', abrigos_concluidos: 'Abrigos prontos',
+    vagas_abrigo: 'Vagas em abrigos', comida_media_periferia: 'Comida · periferia', comida_media_centro: 'Comida · centro',
+    famintos_periferia: 'Famintos · periferia', famintos_centro: 'Famintos · centro', portoes_abertos: 'Portões abertos', travessias: 'Travessias'
+  };
+  const IND_COLORS = ['#95c4eb', '#e2bf85', '#c39be8', '#9ae4cd'];
+  const indLabel = k => IND_LABEL[k] || k;
+  const fmtNum = v => typeof v !== 'number' ? String(v ?? '—') : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('pt-BR') : (Math.round(v * 100) / 100).toLocaleString('pt-BR');
 
   const O = window.GENESIS_OBS = {
     key: Object.keys(RUNS)[0] || null, fi: 0, playing: false, speed: 2, timer: null,
@@ -31,6 +46,13 @@
 
   /* ------------------------------------------------------------------ dados */
   const run = () => (O.key && RUNS[O.key]) || null;
+  const uni = r => (r && r.universo) || { id: 'surto', nome: 'Surto', variante: r ? r.meta.condicao : '', campos_pessoa: [], indicadores_destaque: [] };
+  const isSoc = r => uni(r).id !== 'surto';
+  const runLabel = r => isSoc(r) ? uni(r).nome + ' · ' + uni(r).variante : (RUN_LABEL[r.meta.condicao] || r.meta.condicao);
+  const dailyRun = r => r && r.meta.minutos_por_turno >= 1440;
+  function turnText(r) { const m = r.meta.minutos_por_turno; return m >= 1440 ? (m === 1440 ? '1 dia' : (m / 1440) + ' dias') : m + ' min'; }
+  function extra(i, key) { const r = run(), f = frameNow(); if (!r || !f || !f.x || !f.x[i]) return null; const k = uni(r).campos_pessoa.indexOf(key); return k < 0 ? null : f.x[i][k]; }
+  const brl = v => 'R$ ' + (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const frames = () => (run() ? run().frames : []);
   const frameNow = () => frames()[Math.min(O.fi, frames().length - 1)] || null;
   const people = () => (run() ? run().pessoas : []);
@@ -41,8 +63,12 @@
     return buildings().find(b => x > b.x0 && x < b.x0 + b.w - 1 && y > b.y0 && y < b.y0 + b.h - 1) || null;  // interior, como World.building_of
   }
   function hourOf(t) { const r = run(); const m = (r ? r.meta.hora_inicial : 8) * 60 + t * (r ? r.meta.minutos_por_turno : 10); return { day: Math.floor(m / 1440) + 1, h: Math.floor(m % 1440 / 60), min: m % 60 }; }
-  function clockText(t) { const c = hourOf(t); return 'D' + c.day + ' ' + String(c.h).padStart(2, '0') + ':' + String(c.min).padStart(2, '0'); }
-  function isNight(t) { if (O.night !== 'auto') return O.night === 'noite'; const h = hourOf(t).h; return h >= 19 || h < 6; }
+  function clockText(t) {
+    const r = run();
+    if (dailyRun(r)) { const d = Math.floor(t * r.meta.minutos_por_turno / 1440); return 'Ano ' + (Math.floor(d / 365) + 1) + ' · dia ' + (d % 365 + 1); }
+    const c = hourOf(t); return 'D' + c.day + ' ' + String(c.h).padStart(2, '0') + ':' + String(c.min).padStart(2, '0');
+  }
+  function isNight(t) { if (O.night !== 'auto') return O.night === 'noite'; if (dailyRun(run())) return false; const h = hourOf(t).h; return h >= 19 || h < 6; }
   function eventsUntil(t) { const r = run(); return r ? r.eventos.filter(e => e.t <= t) : []; }
 
   /* ---------------------------------------------------------- imagem/projeção */
@@ -115,6 +141,28 @@
       ctx.fillText(st[2] ? '×' : st[1] ? String(st[1]) : '■', v[0], v[1] + .5);
     });
 
+    // muros e portões do cenário
+    const mapa = r.mapa;
+    if (mapa.muros && mapa.muros.length) {
+      const wh = 1.6;
+      mapa.muros.slice().sort((a, b) => (a[0] + a[1]) - (b[0] + b[1])).forEach(([x, y]) => {
+        const pts = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]];
+        const top = pts.map(q => toScreen(q[0], q[1], wh)), bot = pts.map(q => toScreen(q[0], q[1], 0));
+        ctx.beginPath(); [bot[1], bot[2], top[2], top[1]].forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fillStyle = '#5b4f4a'; ctx.fill();
+        ctx.beginPath(); [bot[2], bot[3], top[3], top[2]].forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fillStyle = '#6e615a'; ctx.fill();
+        ctx.beginPath(); top.forEach((q, k) => k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.fillStyle = '#8c7d73'; ctx.fill();
+      });
+      (mapa.portoes || []).forEach((g, gi) => {
+        const st = (f.portoes || [])[gi] || [1, 0, 0];
+        const v = toScreen(g.pos[0] + .5, g.pos[1] + .5, 1.9), rr = Math.max(5, unit * .4);
+        const col = st[1] ? '#e78e82' : st[0] ? '#e2bf85' : '#9ae4cd';
+        ctx.beginPath(); ctx.arc(v[0], v[1], rr, 0, 6.283); ctx.fillStyle = '#0b1118ee'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke();
+        ctx.fillStyle = col; ctx.font = '700 ' + Math.max(8, rr) + 'px Segoe UI,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(st[1] ? '×' : st[0] ? '▮' : '↔', v[0], v[1] + .5);
+        if (O.labels && unit >= 7) label(ctx, g.nome + (st[1] ? ' (arrombado)' : st[0] ? ' (fechado)' : ' (aberto)'), v[0], v[1] - rr - 2, col);
+      });
+    }
+
     let selLabel = null;
     // pessoas na rua (ordenadas por profundidade)
     const street = [];
@@ -131,7 +179,9 @@
       }
       if (i === si) { ctx.beginPath(); ctx.ellipse(base[0], base[1], unit * .55, unit * .3, 0, 0, 6.283); ctx.fillStyle = '#9ae4cd33'; ctx.fill(); ctx.strokeStyle = '#9ae4cd'; ctx.lineWidth = 1.5; ctx.stroke(); }
       ctx.beginPath(); ctx.ellipse(base[0] + unit * .06, base[1] + unit * .04, unit * .22, unit * .11, 0, 0, 6.283); ctx.fillStyle = '#05080b88'; ctx.fill();
-      const col = pr && pr.forasteiro && st === 2 ? '#e78e82' : STATUS_COLOR[st];
+      let col = pr && pr.forasteiro && st === 2 ? '#e78e82' : STATUS_COLOR[st];
+      const sa = f.x ? extra(i, 'saude') : null;
+      if (st === 0 && sa != null) col = sa < .5 ? '#e78e82' : sa < .85 ? '#e2bf85' : '#9ae4cd';
       const bw = Math.max(4, unit * .34);
       ctx.fillStyle = shadeHex(col, .72); roundRect(ctx, base[0] - bw / 2, head[1] + bw * .9, bw, base[1] - head[1] - bw * .9, bw * .45); ctx.fill();
       ctx.beginPath(); ctx.arc(head[0], head[1] + bw * .45, bw * .62, 0, 6.283); ctx.fillStyle = st === 2 ? '#a7b28f' : '#e2c8ad'; ctx.fill();
@@ -212,7 +262,7 @@
     c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
     const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     const fr = frames(); if (!fr.length) return;
-    const total = Math.max(1, fr[0].censo.populacao), n = Math.max(1, (run().meta.turnos || fr.length - 1));
+    const total = Math.max(1, fr[0].censo.populacao), n = Math.max(1, Math.max(run().meta.turnos || 0, fr[fr.length - 1].t));
     const keys = [['human', '#5fae98'], ['incubating', '#c9a46a'], ['zombie', '#c8695f'], ['dead', '#5d6870'], ['destroyed', '#3c454b']];
     const xs = k => (fr[k].t / n) * W;
     let acc = fr.map(() => 0);
@@ -223,8 +273,20 @@
       ctx.closePath(); ctx.fillStyle = col; ctx.fill();
       acc = acc.map((a, k) => a + fr[k].censo[key]);
     }
-    ctx.beginPath(); fr.forEach((f, k) => { const y = H - (f.censo.abrigados / total) * H; k ? ctx.lineTo(xs(k), y) : ctx.moveTo(xs(k), y); });
-    ctx.strokeStyle = '#95c4eb'; ctx.lineWidth = 1.4; ctx.stroke();
+    if (isSoc(run())) {
+      ctx.globalAlpha = .35; ctx.fillStyle = '#0d151b'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+      uni(run()).indicadores_destaque.slice(0, 4).forEach((key, ci) => {
+        const vals = fr.map(f => (f.ind || {})[key]).filter(v => typeof v === 'number');
+        if (!vals.length) return;
+        const lo = Math.min(0, ...vals), hi = Math.max(...vals), span = (hi - lo) || 1;
+        ctx.beginPath(); let started = false;
+        fr.forEach((f, k) => { const v = (f.ind || {})[key]; if (typeof v !== 'number') return; const y = H - 3 - ((v - lo) / span) * (H - 6); started ? ctx.lineTo(xs(k), y) : ctx.moveTo(xs(k), y); started = true; });
+        ctx.strokeStyle = IND_COLORS[ci]; ctx.lineWidth = 1.8; ctx.stroke();
+      });
+    } else {
+      ctx.beginPath(); fr.forEach((f, k) => { const y = H - (f.censo.abrigados / total) * H; k ? ctx.lineTo(xs(k), y) : ctx.moveTo(xs(k), y); });
+      ctx.strokeStyle = '#95c4eb'; ctx.lineWidth = 1.4; ctx.stroke();
+    }
     const f = frameNow(); if (f) { const x = (f.t / n) * W; ctx.fillStyle = '#ffffff'; ctx.fillRect(x - .75, 0, 1.5, H); }
   }
 
@@ -262,7 +324,14 @@
   }
   async function detectLive() {
     if (!/^https?:$/.test(location.protocol)) return;
-    try { const d = await api('/api/ping'); if (d.ok && d.contrato === 'genesis-replay') { O.live = 'disponivel'; updateTopbar(); if (page === 'world') render(); } } catch { /* sem servidor: só replays */ }
+    try {
+      const d = await api('/api/ping');
+      if (d.ok && d.contrato === 'genesis-replay') {
+        O.live = 'disponivel';
+        try { O.catalog = (await api('/api/cenarios')).cenarios; } catch { /* catálogo embutido */ }
+        updateTopbar(); if (page === 'world') render();
+      }
+    } catch { /* sem servidor: só replays */ }
   }
   async function liveNew(cfg) {
     O.liveBusy = true; O.liveError = null; refresh(true);
@@ -298,17 +367,30 @@
   function runPicker() {
     const keys = Object.keys(RUNS);
     if (!keys.length) return '';
-    return '<select id="obsRun" aria-label="Execução">' + keys.map(k => { const r = RUNS[k]; return '<option value="' + esc(k) + '" ' + (k === O.key ? 'selected' : '') + '>' + esc((k === 'ao-vivo' ? 'Ao vivo · ' : 'Replay · ') + (RUN_LABEL[r.meta.condicao] || r.meta.condicao) + ' · semente ' + r.meta.semente) + '</option>'; }).join('') + '</select>';
+    return '<select id="obsRun" aria-label="Execução">' + keys.map(k => { const r = RUNS[k]; return '<option value="' + esc(k) + '" ' + (k === O.key ? 'selected' : '') + '>' + esc((k === 'ao-vivo' ? 'Ao vivo · ' : 'Replay · ') + runLabel(r) + ' · semente ' + r.meta.semente) + '</option>'; }).join('') + '</select>';
   }
+  const CAT = () => O.catalog || window.GENESIS_CATALOGO || [];
+  const catOf = id => CAT().find(c => c.id === id) || null;
   function liveForm() {
-    if (!O.live) return '<div class="notice">Para rodar o motor a partir daqui, abra pelo servidor local: <code>python -m genesis_zumbi.serve</code> e acesse <code>http://127.0.0.1:8765/</code>. Sem servidor, o Observatório reproduz execuções reais gravadas.</div>';
+    if (!O.live) return '<div class="notice">Para rodar o motor a partir daqui, abra pelo servidor local: <code>python -m genesis.serve</code> e acesse <code>http://127.0.0.1:8765/</code>. Sem servidor, o Observatório reproduz execuções reais gravadas.</div>';
     const brain = config.brain === 'mock' ? 'mock' : 'ollama:' + config.model;
+    const cats = CAT().length ? CAT() : [{ id: 'surto', nome: 'Surto', variantes: ['zombie_visible', 'control_no_symptoms'], variantes_ajuda: {}, variante_padrao: 'zombie_visible', params: {}, params_ajuda: {}, turnos: 432 }];
+    const cur = catOf(O.liveCen) || cats[0]; O.liveCen = cur.id;
+    const varSel = O.liveVar && cur.variantes.includes(O.liveVar) ? O.liveVar : cur.variante_padrao;
+    const params = Object.keys(cur.params || {});
     return '<div class="obs-live"><div class="form-grid">' +
+      '<div class="field"><label for="lvCen">Cenário</label><select id="lvCen">' + cats.map(c => '<option value="' + esc(c.id) + '" ' + (c.id === cur.id ? 'selected' : '') + '>' + esc(c.nome) + '</option>').join('') + '</select></div>' +
+      '<div class="field"><label for="lvVar">Variante</label><select id="lvVar">' + cur.variantes.map(v => '<option value="' + esc(v) + '" ' + (v === varSel ? 'selected' : '') + ' title="' + esc((cur.variantes_ajuda || {})[v] || '') + '">' + esc(v) + '</option>').join('') + '</select></div>' +
       '<div class="field"><label for="lvSeed">Semente</label><input id="lvSeed" type="number" min="0" value="' + esc(config.seed) + '"></div>' +
       '<div class="field"><label for="lvPop">Habitantes</label><input id="lvPop" type="number" min="1" max="300" value="' + esc(config.population) + '"></div>' +
-      '<div class="field"><label for="lvCond">Condição</label><select id="lvCond"><option value="zombie_visible" ' + (config.condition === 'zombie_visible' ? 'selected' : '') + '>Fenótipo visível</option><option value="control_no_symptoms" ' + (config.condition === 'control_no_symptoms' ? 'selected' : '') + '>Aparência de doente</option></select></div>' +
+      '<div class="field"><label for="lvTicks">Turnos</label><input id="lvTicks" type="number" min="1" max="4320" placeholder="' + esc(cur.turnos) + ' (padrão)"></div>' +
       '<div class="field"><label for="lvBrain">Cérebro</label><select id="lvBrain"><option value="mock">Mock (regras)</option><option value="ollama:' + esc(config.model) + '" ' + (brain !== 'mock' ? 'selected' : '') + '>Ollama · ' + esc(config.model) + '</option></select></div>' +
-      '</div><button class="btn primary" data-obs="liveNew" ' + (O.liveBusy ? 'disabled' : '') + '>' + icon('play') + (O.liveBusy ? 'Iniciando…' : 'Nova simulação no motor') + '</button>' +
+      '</div>' +
+      '<p class="muted" style="font-size:12px;margin:8px 0">' + esc(cur.descricao || '') + ((cur.variantes_ajuda || {})[varSel] ? ' <b>Variante:</b> ' + esc(cur.variantes_ajuda[varSel]) : '') + '</p>' +
+      (params.length ? '<details class="obs-params"><summary>Parâmetros do mundo (' + params.length + ') — deixe em branco para usar o padrão</summary><div class="form-grid">' +
+        params.map(k => '<div class="field"><label for="lvP_' + esc(k) + '" title="' + esc((cur.params_ajuda || {})[k] || '') + '">' + esc(k) + '</label><input id="lvP_' + esc(k) + '" data-param="' + esc(k) + '" placeholder="' + esc(String(cur.params[k])) + '" title="' + esc((cur.params_ajuda || {})[k] || '') + '"></div>').join('') +
+        '</div></details>' : '') +
+      '<button class="btn primary" data-obs="liveNew" ' + (O.liveBusy ? 'disabled' : '') + '>' + icon('play') + (O.liveBusy ? 'Iniciando…' : 'Nova simulação no motor') + '</button>' +
       (O.liveError ? '<div class="notice" style="border-color:var(--red)">' + esc(O.liveError) + '</div>' : '') + '</div>';
   }
   function inspectorHTML() {
@@ -326,28 +408,49 @@
         (laws.slice(-4).reverse().map(l => '<div class="obs-law"><b>' + esc(l.texto) + '</b><small>' + esc(l.autor) + ' · ' + esc(l.procedimento) + ' · ' + (l.tick + 6 > f.t && l.resultado !== 'adotada' ? 'em votação' : esc(l.resultado)) + '</small></div>').join('') || '<p class="muted">Nenhuma até agora.</p>');
     }
     const i = O.sel != null ? personIdx(O.sel) : -1;
+    if (i < 0 && isSoc(r)) return '<h3>Inspetor</h3><p class="muted">Clique num habitante na rua ou no contador de um prédio para ver quem está dentro.</p><div class="obs-legend"><span><i style="background:#9ae4cd"></i>saudável</span><span><i style="background:#e2bf85"></i>fraco</span><span><i style="background:#e78e82"></i>com fome</span><span><i style="background:#7b8790"></i>morto</span>' + (r.mapa.portoes && r.mapa.portoes.length ? '<span><i style="background:#e2bf85"></i>portão fechado</span><span><i style="background:#9ae4cd"></i>portão aberto</span>' : '') + '</div><p class="muted" style="font-size:12px">Visão de observador: você vê os números reais da cidade. Os habitantes só sabem o que viram, ouviram ou leram nas notícias.</p>' + indicatorsTable();
     if (i < 0) return '<h3>Inspetor</h3><p class="muted">Clique num habitante na rua ou no contador de um prédio para ver quem está dentro.</p><div class="obs-legend">' + STATUS.slice(0, 4).map((s, k) => '<span><i style="background:' + STATUS_COLOR[k] + '"></i>' + s + '</span>').join('') + '<span><i style="background:#95c4eb"></i>porta trancada</span><span><i style="background:#e2bf85"></i>barricadas</span></div><p class="muted" style="font-size:12px">Visão de observador: você vê o estado real (inclusive infectados). Os habitantes só sabem o que perceberam.</p>';
     const p = people()[i], row = f.p[i], b = buildingAt(row[0], row[1]);
     const mems = (r.lembrancas[p.id] || []).filter(m => m.t <= f.t).slice(-5).reverse();
     return '<div class="row between"><h3>Habitante</h3>' + statusTag(row[2]) + '</div><div class="person-card"><div class="avatar">' + esc(p.nome.slice(0, 1)) + '</div><div><h2>' + esc(p.forasteiro ? 'Forasteiro' : p.nome) + '</h2><small>' + (p.forasteiro ? esc(p.aparencia) : p.idade + ' anos · ' + esc(p.profissao)) + '</small></div></div>' +
       '<div class="entry"><span>Onde</span><b>' + esc(b ? b.nome : 'na rua (' + row[0] + ', ' + row[1] + ')') + '</b></div>' +
-      (p.forasteiro ? '' : meter('Percepção de perigo', row[4], row[4] >= .6 ? 'var(--red)' : 'var(--amber)')) +
+      (p.forasteiro ? '' : isSoc(r) ? resourcesHTML(i) : meter('Percepção de perigo', row[4], row[4] >= .6 ? 'var(--red)' : 'var(--amber)')) +
       (row[5] ? '<div class="obs-thought"><div class="kicker">Ação · ' + esc(row[5]) + (row[7] ? '' : ' · rejeitada') + '</div>' + (row[6] ? '<p>“' + esc(row[6]) + '”</p>' : '') + (row[8] ? '<small>' + esc(row[8]) + '</small>' : '') + '</div>' : '') +
       (mems.length ? '<div class="kicker" style="margin-top:10px">Lembranças recentes</div>' + mems.map(m => '<div class="obs-mem"><small>' + clockText(m.t) + ' · ' + esc(m.tipo) + '</small>' + esc(m.texto) + '</div>').join('') : '') +
       '<div class="row" style="margin-top:12px"><button class="btn ghost" data-obs="sheet">' + icon('arrow') + 'Ficha completa</button><button class="btn ghost" data-obs="unselect">Fechar</button></div>';
+  }
+  function indicatorsTable() {
+    const f = frameNow(); if (!f || !f.ind) return '';
+    return '<div class="kicker" style="margin-top:12px">Indicadores agora</div>' + Object.entries(f.ind).map(([k, v]) => '<div class="entry"><span>' + esc(indLabel(k)) + '</span><b>' + fmtNum(v) + '</b></div>').join('');
+  }
+  function resourcesHTML(i) {
+    const c = extra(i, 'comida'), d = extra(i, 'dinheiro'), sa = extra(i, 'saude');
+    let h = '';
+    if (c != null) h += '<div class="entry"><span>Comida</span><b>' + fmtNum(c) + ' rações</b></div>';
+    if (d != null) h += '<div class="entry"><span>Dinheiro</span><b>' + brl(d) + '</b></div>';
+    if (sa != null) h += meter('Saúde', sa, sa < .5 ? 'var(--red)' : sa < .85 ? 'var(--amber)' : null);
+    const p = people()[i]; if (p && p.distrito) h += '<div class="entry"><span>Distrito</span><b>' + esc(p.distrito) + '</b></div>';
+    return h;
   }
   function timelineHTML() {
     const f = frameNow(); if (!f) return '';
     let ev = eventsUntil(f.t);
     if (O.filter !== 'todos') ev = ev.filter(e => (EVENT_KIND[e.tipo] || ['', ''])[1] === O.filter);
     ev = ev.slice(-40).reverse();
-    const filt = [['todos', 'Tudo'], ['bad', 'Ataques'], ['warn', 'Alertas'], ['ok', 'Abrigo'], ['law', 'Leis']].map(x => '<button class="chip ' + (O.filter === x[0] ? 'on' : '') + '" data-obs-filter="' + x[0] + '">' + x[1] + '</button>').join('');
+    const filt = (isSoc(run()) ? [['todos', 'Tudo'], ['bad', 'Conflitos'], ['warn', 'Notícias'], ['ok', 'Cooperação'], ['law', 'Leis e projetos']] : [['todos', 'Tudo'], ['bad', 'Ataques'], ['warn', 'Alertas'], ['ok', 'Abrigo'], ['law', 'Leis']]).map(x => '<button class="chip ' + (O.filter === x[0] ? 'on' : '') + '" data-obs-filter="' + x[0] + '">' + x[1] + '</button>').join('');
     return '<div class="row between"><h3>Linha do tempo</h3><small class="muted">' + eventsUntil(f.t).length + ' eventos</small></div><div class="chips">' + filt + '</div><div class="obs-feed">' +
       (ev.length ? ev.map(e => { const k = EVENT_KIND[e.tipo] || [e.tipo, '']; return '<button class="obs-ev ' + k[1] + '" data-obs-tick="' + e.t + '"' + (e.ator ? ' data-obs-actor="' + esc(e.ator) + '"' : '') + '><small>' + clockText(e.t) + ' · ' + esc(k[0]) + '</small><span>' + esc(e.texto) + '</span></button>'; }).join('') : '<p class="muted">Nada registrado ainda.</p>') + '</div>';
   }
   function statsHTML() {
     const f = frameNow(); if (!f) return '';
     const c = f.censo, r = run();
+    if (isSoc(r)) {
+      const ind = f.ind || {};
+      return '<div class="stats obs-stats">' +
+        stat('Relógio', '<b id="obsClock">' + clockText(f.t) + '</b>', 'Turno <b id="obsTick">' + f.t + '</b> / ' + r.meta.turnos) +
+        stat('Vivos', '<b id="obsHum">' + c.human + '</b>', '<b id="obsDead">' + (c.dead + c.destroyed) + '</b> mortos · <b id="obsLaws">' + r.leis.filter(l => l.tick <= f.t).length + '</b> leis') +
+        uni(r).indicadores_destaque.slice(0, 3).map((k, ci) => stat(indLabel(k), '<b data-ind="' + esc(k) + '" style="color:' + IND_COLORS[ci] + '">' + fmtNum(ind[k]) + '</b>', 'linha ' + (ci + 1) + ' do gráfico')).join('') + '</div>';
+    }
     return '<div class="stats obs-stats">' +
       stat('Relógio', '<b id="obsClock">' + clockText(f.t) + '</b>', 'Turno <b id="obsTick">' + f.t + '</b> / ' + r.meta.turnos) +
       stat('Humanos', '<b id="obsHum">' + c.human + '</b>', '<b id="obsShel">' + c.abrigados + '</b> abrigados') +
@@ -360,14 +463,15 @@
     const r = run();
     const src = O.key === 'ao-vivo' ? tag('AO VIVO · MOTOR', 'ready') : r ? tag('REPLAY REAL · ' + r.meta.cerebro.toUpperCase(), 'ready') : tag('SEM DADOS', 'pending');
     if (!r) return head('Observação / universo', 'Observatório', 'Nenhuma execução carregada.', src) + liveForm();
-    return head('Observação / universo', 'Observatório', esc(RUN_LABEL[r.meta.condicao] || r.meta.condicao) + ' · semente ' + r.meta.semente + ' · ' + r.pessoas.filter(p => !p.forasteiro).length + ' habitantes · cada turno = ' + r.meta.minutos_por_turno + ' min.', '<div class="row">' + runPicker() + src + '</div>') +
+    return head('Observação / universo', 'Observatório', esc(runLabel(r)) + ' · semente ' + r.meta.semente + ' · ' + r.pessoas.filter(p => !p.forasteiro).length + ' habitantes · cada turno = ' + turnText(r) + '.' + (isSoc(r) && uni(r).variante_ajuda ? ' ' + esc(uni(r).variante_ajuda) + '.' : ''), '<div class="row">' + runPicker() + src + '</div>') +
+      (isSoc(r) && uni(r).mundo && uni(r).mundo.length ? '<div class="notice obs-world">' + uni(r).mundo.map(esc).join('<br>') + '</div>' : '') +
       statsHTML() +
       '<div class="obs-grid"><section class="panel obs-main"><div class="viewport obs-view" id="obsView"><canvas id="obsCanvas" tabindex="0" aria-label="Cidade renderizada no Blender com os habitantes da execução"></canvas>' +
       '<div class="map-tools"><button class="btn" data-obs="zoomIn" title="Aproximar">+</button><button class="btn" data-obs="zoomOut" title="Afastar">−</button><button class="btn" data-obs="fit">Enquadrar</button><button class="btn" data-obs="labels">' + (O.labels ? 'Ocultar nomes' : 'Ver nomes') + '</button><button class="btn" data-obs="night">' + (O.night === 'auto' ? 'Luz: automática' : O.night === 'dia' ? 'Luz: dia' : 'Luz: noite') + '</button></div>' +
       '<div class="overlay">' + tag(ART ? 'ARTE BLENDER · MAPA DO MOTOR' : 'MAPA SIMPLIFICADO') + '</div></div>' +
       '<div class="timebar"><div class="row between"><div class="row"><button class="btn primary" data-obs="play" id="obsPlay">' + icon(O.playing ? 'pause' : 'play') + (O.playing ? 'Pausar' : 'Reproduzir') + '</button><button class="btn ghost" data-obs="back" title="Turno anterior">−1</button><button class="btn ghost" data-obs="step">' + icon('step') + 'Turno</button><button class="btn ghost" data-obs="reset">' + icon('reset') + 'Início</button></div><div class="row">' + [1, 2, 5, 12].map(n => '<button class="btn ' + (O.speed === n ? 'active' : '') + '" data-obs-speed="' + n + '">' + n + '×</button>').join('') + '</div></div>' +
       '<input aria-label="Linha do tempo" id="obsTimeline" type="range" min="0" max="' + Math.max(0, frames().length - 1) + '" value="' + O.fi + '">' +
-      '<canvas id="censusCanvas" class="census" aria-label="Censo ao longo do tempo"></canvas><div class="row between"><small class="obs-key"><i style="background:#5fae98"></i>humanos <i style="background:#c9a46a"></i>infectados <i style="background:#c8695f"></i>atacantes <i style="background:#5d6870"></i>mortos <i style="background:#95c4eb;height:2px"></i>abrigados</small><small id="obsFrames">' + framesNote() + '</small></div></div></section>' +
+      '<canvas id="censusCanvas" class="census" aria-label="Censo ao longo do tempo"></canvas><div class="row between"><small class="obs-key">' + (isSoc(r) ? '<i style="background:#5fae98"></i>vivos <i style="background:#5d6870"></i>mortos ' + uni(r).indicadores_destaque.slice(0, 4).map((k, ci) => '<i style="background:' + IND_COLORS[ci] + ';height:2px"></i>' + esc(indLabel(k))).join(' ') + ' <span class="muted">(cada linha na sua escala)</span>' : '<i style="background:#5fae98"></i>humanos <i style="background:#c9a46a"></i>infectados <i style="background:#c8695f"></i>atacantes <i style="background:#5d6870"></i>mortos <i style="background:#95c4eb;height:2px"></i>abrigados') + '</small><small id="obsFrames">' + framesNote() + '</small></div></div></section>' +
       '<aside class="inspector"><section class="panel pad" id="obsInspector">' + inspectorHTML() + '</section><section class="panel pad" id="obsTimelineBox">' + timelineHTML() + '</section></aside></div>' +
       '<section class="panel pad" style="margin-top:14px"><div class="row between"><h3>Motor local</h3>' + tag(O.live ? 'CONECTADO' : 'SÓ REPLAY', O.live ? 'ready' : 'pending') + '</div>' + liveForm() + '</section>';
   }
@@ -385,14 +489,14 @@
     const ms = (r.marcos || {})[p.id] || {};
     const msLabel = { t_contact: 'Viu o atacante', t_notice: 'Percebeu algo errado', t_belief: 'Acreditou no perigo', t_warn: 'Avisou alguém', t_precaution: 'Tomou precaução', t_first_label: 'Usou "zumbi"' };
     return head('Cognição / habitantes', 'Agentes', 'Identidade, traços, decisões e lembranças vindas do motor, no instante ' + clockText(f.t) + ' (mude o instante no Observatório).', '<div class="row">' + runPicker() + '</div>') +
-      '<div class="obs-agents"><section class="panel obs-roster">' + list.map((q, k) => '<button class="obs-person ' + (q.id === O.sel ? 'on' : '') + '" data-obs-person="' + esc(q.id) + '"><span>' + esc(q.forasteiro ? 'Forasteiro' : q.nome) + '<small>' + (q.forasteiro ? 'origem do surto' : esc(q.profissao)) + '</small></span>' + statusTag(f.p[k][2]) + '</button>').join('') + '</section>' +
+      '<div class="obs-agents"><section class="panel obs-roster">' + list.map((q, k) => '<button class="obs-person ' + (q.id === O.sel ? 'on' : '') + '" data-obs-person="' + esc(q.id) + '"><span>' + esc(q.forasteiro ? 'Forasteiro' : q.nome) + '<small>' + (q.forasteiro ? 'origem do surto' : esc(q.profissao) + (q.distrito ? ' · ' + esc(q.distrito) : '')) + '</small></span>' + statusTag(f.p[k][2]) + '</button>').join('') + '</section>' +
       '<div class="obs-sheet"><section class="panel pad"><div class="person-card"><div class="avatar">' + esc(p.nome.slice(0, 1)) + '</div><div><h2>' + esc(p.forasteiro ? 'Forasteiro' : p.nome) + '</h2><small>' + (p.forasteiro ? '' : p.idade + ' anos · ' + esc(p.profissao) + ' · ') + esc(p.aparencia) + '</small></div><div style="margin-left:auto">' + statusTag(row[2]) + '</div></div>' +
       '<div class="twocol"><div>' + Object.entries(p.tracos || {}).map(([k, v]) => meter(k[0].toUpperCase() + k.slice(1), v)).join('') + '</div><div>' +
       '<div class="entry"><span>Casa</span><b>' + esc(p.casa || '—') + '</b></div><div class="entry"><span>Trabalho</span><b>' + esc(p.trabalho || '—') + '</b></div>' +
-      (p.forasteiro ? '' : meter('Percepção de perigo agora', row[4], row[4] >= .6 ? 'var(--red)' : 'var(--amber)')) +
+      (p.forasteiro || isSoc(r) ? '' : meter('Percepção de perigo agora', row[4], row[4] >= .6 ? 'var(--red)' : 'var(--amber)')) +
       (row[5] ? '<div class="obs-thought"><div class="kicker">Última ação · ' + esc(row[5]) + '</div>' + (row[6] ? '<p>“' + esc(row[6]) + '”</p>' : '') + (row[8] ? '<small>' + esc(row[8]) + '</small>' : '') + '</div>' : '') +
       '</div></div></section>' +
-      '<div class="twocol" style="margin-top:14px"><section class="panel pad"><h3>Marcos</h3><div class="muteline"></div>' + Object.entries(msLabel).map(([k, n]) => '<div class="entry"><span>' + n + '</span><b>' + (ms[k] == null ? '—' : (ms[k] <= f.t ? clockText(ms[k]) : '<span class="muted">' + clockText(ms[k]) + ' (futuro)</span>')) + '</b></div>').join('') +
+      '<div class="twocol" style="margin-top:14px"><section class="panel pad">' + (isSoc(r) ? '<h3>Recursos agora</h3><div class="muteline"></div>' + resourcesHTML(i) : '<h3>Marcos</h3><div class="muteline"></div>' + Object.entries(msLabel).map(([k, n]) => '<div class="entry"><span>' + n + '</span><b>' + (ms[k] == null ? '—' : (ms[k] <= f.t ? clockText(ms[k]) : '<span class="muted">' + clockText(ms[k]) + ' (futuro)</span>')) + '</b></div>').join('')) +
       '<h3 style="margin-top:16px">Leis</h3><div class="muteline"></div>' + (authored.length ? authored.map(l => '<div class="obs-law"><b>' + esc(l.texto) + '</b><small>autor · ' + esc(l.predio) + ' · ' + esc(l.resultado) + '</small></div>').join('') : '<p class="muted">Não propôs regras.</p>') +
       (voted.length ? '<p class="muted" style="font-size:12px">Votou em ' + voted.length + ' proposta(s) de outros.</p>' : '') + '</section>' +
       '<section class="panel pad"><h3>Lembranças (' + mems.length + ')</h3><div class="muteline"></div>' + (mems.length ? mems.map(m => '<div class="obs-mem"><small>' + clockText(m.t) + ' · ' + esc(m.tipo) + (m.fonte ? ' · ' + esc(m.fonte) : '') + '</small>' + esc(m.texto) + '</div>').join('') : '<p class="muted">Nada lembrado até este instante.</p>') +
@@ -405,10 +509,20 @@
     const keys = Object.keys(RUNS).filter(k => RUNS[k].resumo);
     const label = { t_contact: 'Viu o atacante', t_notice: 'Percebeu algo errado', t_belief: 'Acreditou no perigo (≥0,6)', t_warn: 'Avisou alguém', t_precaution: 'Tomou precaução', t_first_label: 'Usou a palavra "zumbi"' };
     const head0 = head('Evidências / análise', 'Resultados', 'Tudo calculado a partir do registro de eventos do motor, nunca pela interface.');
-    const tabs = '<div class="row" style="margin-bottom:15px">' + [['mock', 'Execuções reais'], ['estudo', 'Estudo 10 sementes'], ['leis', 'Leis e votos'], ['llm', 'LLM local']].map(t => '<button class="btn ' + (resultTab === t[0] ? 'active' : '') + '" data-result="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
+    const tabs = '<div class="row" style="margin-bottom:15px">' + [['mock', 'Execuções reais'], ['cenarios', 'Simulações disponíveis'], ['estudo', 'Estudo 10 sementes'], ['leis', 'Leis e votos'], ['llm', 'LLM local']].map(t => '<button class="btn ' + (resultTab === t[0] ? 'active' : '') + '" data-result="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
     if (resultTab === 'estudo') {
       const rows = [['Percebeu algo errado (mediana)', 'D1 23:50', 'D2 00:50'], ['Acreditou no perigo', 'D2 01:30', 'D2 03:10'], ['Avisou alguém', 'D2 00:40', 'D2 03:40'], ['Tomou precaução', 'D2 03:30', 'D2 05:50'], ['Mordidas', '2,0', '4,5'], ['Vivos no fim (inclui mordidos)', '28,5', '25,5'], ['Viraram atacantes', '1,5', '3,0'], ['Abrigados no fim', '10,5', '10,0'], ['Leis propostas', '25,5', '27,0'], ['Leis adotadas', '11,5', '13,5']];
-      return head0 + tabs + '<section class="panel"><div class="pad row between"><div><h2>Surto · estudo pareado</h2><p class="muted">10 sementes × 2 condições, 30 habitantes, 432 turnos, cérebro mock (medianas).</p></div>' + tag('MOTOR CORRIGIDO · MOCK', 'ready') + '</div><table class="data-table"><thead><tr><th>Indicador</th><th>Fenótipo visível</th><th>Aparência de doente</th></tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(x => '<td>' + x + '</td>').join('') + '</tr>').join('') + '</tbody></table><div class="pad"><small>Fonte: <code>python -m genesis_zumbi.experimento</code> → resultados/experimento_mock_10sementes.md. Cérebro de regras: mostra o comportamento do motor, não de uma IA.</small></div></section>';
+      return head0 + tabs + '<section class="panel"><div class="pad row between"><div><h2>Surto · estudo pareado</h2><p class="muted">10 sementes × 2 condições, 30 habitantes, 432 turnos, cérebro mock (medianas).</p></div>' + tag('MOTOR CORRIGIDO · MOCK', 'ready') + '</div><table class="data-table"><thead><tr><th>Indicador</th><th>Fenótipo visível</th><th>Aparência de doente</th></tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(x => '<td>' + x + '</td>').join('') + '</tr>').join('') + '</tbody></table><div class="pad"><small>Fonte: <code>python -m genesis.experimento</code> → resultados/experimento_mock_10sementes.md. Cérebro de regras: mostra o comportamento do motor, não de uma IA.</small></div></section>';
+    }
+    if (resultTab === 'cenarios') {
+      const cats = CAT();
+      if (!cats.length) return head0 + tabs + '<div class="notice">Catálogo não carregado (gere com <code>python -m genesis.cenarios --js studio/data/catalogo.js</code>).</div>';
+      return head0 + tabs + '<div class="notice">Cada cenário é um universo com as mesmas regras de percepção e liberdade de ação; as variantes mudam só o que está sendo testado (controle × tratamento). Rode muitas vezes com <code>python -m genesis.lote</code>. Novos cenários sem código: um arquivo JSON em <code>cenarios/</code>.</div>' +
+        '<div class="obs-cats">' + cats.map(c => '<section class="panel pad"><div class="row between"><h3>' + esc(c.nome) + '</h3>' + tag(c.origem && c.origem !== 'embutido' ? 'JSON · ' + c.origem : (c.categoria || '').toUpperCase(), c.origem && c.origem !== 'embutido' ? 'pending' : 'ready') + '</div>' +
+          '<p class="muted">' + esc(c.descricao) + '</p>' +
+          '<div class="kicker">Variantes</div>' + c.variantes.map(v => '<div class="entry"><span><code>' + esc(v) + '</code>' + (v === c.variante_padrao ? ' · padrão' : '') + '</span><b style="font-weight:400">' + esc((c.variantes_ajuda || {})[v] || '') + '</b></div>').join('') +
+          '<div class="kicker" style="margin-top:8px">Cada turno = ' + (c.minutos_por_turno >= 1440 ? (c.minutos_por_turno / 1440) + ' dia(s)' : c.minutos_por_turno + ' min') + ' · ' + c.turnos + ' turnos · ' + Object.keys(c.params || {}).length + ' parâmetros</div>' +
+          '<pre class="obs-cmd">python -m genesis.lote --cenarios ' + esc(c.id) + ' --sementes 10</pre></section>').join('') + '</div>';
     }
     if (resultTab === 'leis') {
       const r = run(); if (!r) return head0 + tabs;
@@ -420,9 +534,25 @@
       return head0 + tabs + panel('Benchmark generativo', st ? Object.entries(st).map(([k, v]) => '<div class="entry"><span>' + esc(k) + '</span><b>' + esc(typeof v === 'object' ? JSON.stringify(v) : v) + '</b></div>').join('') : '<div class="empty">Nenhuma execução com LLM ainda. Este passo depende da RTX 5060 (veja PROXIMO_PASSO.md).</div>' + ['JSON válido', 'Ações aceitas', 'Falhas de transporte', 'Tokens/s', 'Latência'].map(n => '<div class="entry"><span>' + n + '</span><b>—</b></div>').join(''));
     }
     if (!keys.length) return head0 + tabs + '<div class="notice">Nenhuma execução carregada.</div>';
-    const cols = keys.map(k => RUNS[k]);
+    const socCols = keys.map(k => RUNS[k]).filter(isSoc);
+    let socHTML = '';
+    if (socCols.length) {
+      const indKeys = [...new Set(socCols.flatMap(r => uni(r).indicadores_destaque))];
+      const fin = r => (r.resumo.indicadores_finais || (r.frames.at(-1) || {}).ind || {});
+      const rowsS = [['Vivos / mortos no fim', r => { const c = r.resumo.censo_final || {}; return (c.human ?? '—') + ' / ' + ((c.dead ?? 0) + (c.destroyed ?? 0)); }],
+        ...indKeys.map(k => [indLabel(k), r => fmtNum(fin(r)[k])]),
+        ['Mortes por causa', r => esc(Object.entries(r.resumo.mortes_por_causa || {}).map(([a, b]) => a + ': ' + b).join(' · ') || '—')],
+        ['Roubos / doações', r => (r.resumo.roubos ?? 0) + ' / ' + (r.resumo.doacoes ?? 0)],
+        ['Projetos iniciados / concluídos', r => (r.resumo.projetos_iniciados ?? 0) + ' / ' + (r.resumo.projetos_concluidos ?? 0)],
+        ['Ações livres', r => r.resumo.acoes_livres ?? 0],
+        ['Regras propostas / adotadas', r => r.leis.length + ' / ' + r.leis.filter(l => l.resultado === 'adotada').length]];
+      socHTML = '<section class="panel" style="margin-bottom:14px"><div class="pad"><h2>Cenários de sociedade</h2><p class="muted">Indicadores no fim de cada execução gravada. Para conclusões, rode várias sementes com <code>genesis.lote</code>.</p></div><table class="data-table"><thead><tr><th>Indicador</th>' + socCols.map(r => '<th>' + esc(uni(r).nome) + '<br><small class="muted">' + esc(uni(r).variante) + ' · semente ' + r.meta.semente + ' · ' + esc(r.meta.cerebro) + '</small></th>').join('') + '</tr></thead><tbody>' +
+        rowsS.map(([n, fn]) => '<tr><td>' + n + '</td>' + socCols.map(r => '<td>' + fn(r) + '</td>').join('') + '</tr>').join('') + '</tbody></table></section>';
+    }
+    const cols = keys.map(k => RUNS[k]).filter(r => !isSoc(r));
+    if (!cols.length) return head0 + tabs + socHTML;
     const cell = (r, key) => { const v = r.resumo[key]; return v && v.n ? fmtT(r, v.mediana) + ' <small class="muted">(' + v.n + ')</small>' : '—'; };
-    return head0 + tabs + '<section class="panel"><div class="pad"><h2>Comparação entre execuções</h2><p class="muted">Mediana do momento em que cada habitante chegou ao marco (entre parênteses, quantos chegaram).</p></div><table class="data-table"><thead><tr><th>Indicador</th>' + cols.map(r => '<th>' + esc(RUN_LABEL[r.meta.condicao] || r.meta.condicao) + '<br><small class="muted">semente ' + r.meta.semente + ' · ' + esc(r.meta.cerebro) + '</small></th>').join('') + '</tr></thead><tbody>' +
+    return head0 + tabs + socHTML + '<section class="panel"><div class="pad"><h2>Surto · comparação entre execuções</h2><p class="muted">Mediana do momento em que cada habitante chegou ao marco (entre parênteses, quantos chegaram).</p></div><table class="data-table"><thead><tr><th>Indicador</th>' + cols.map(r => '<th>' + esc(RUN_LABEL[r.meta.condicao] || r.meta.condicao) + '<br><small class="muted">semente ' + r.meta.semente + ' · ' + esc(r.meta.cerebro) + '</small></th>').join('') + '</tr></thead><tbody>' +
       Object.entries(label).map(([k, n]) => '<tr><td>' + n + '</td>' + cols.map(r => '<td>' + cell(r, k) + '</td>').join('') + '</tr>').join('') +
       '<tr><td>Mordidas</td>' + cols.map(r => '<td>' + r.resumo.mordidas + '</td>').join('') + '</tr>' +
       '<tr><td>Censo final</td>' + cols.map(r => { const c = r.resumo.censo_final || (r.frames.at(-1) || {}).censo || {}; return '<td>' + (c.human ?? '—') + ' humanos · ' + (c.incubating ?? 0) + ' infectados · ' + (c.zombie ?? 0) + ' atacantes · ' + ((c.dead ?? 0) + (c.destroyed ?? 0)) + ' mortos</td>'; }).join('') + '</tr>' +
@@ -441,6 +571,7 @@
     set('obsClock', clockText(f.t)); set('obsTick', f.t); set('obsHum', f.censo.human); set('obsShel', f.censo.abrigados);
     set('obsInc', f.censo.incubating); set('obsZom', f.censo.zombie); set('obsDead', f.censo.dead + f.censo.destroyed);
     set('obsLaws', run().leis.filter(l => l.tick <= f.t).length); set('obsFrames', framesNote());
+    document.querySelectorAll('[data-ind]').forEach(el => { el.textContent = fmtNum((f.ind || {})[el.dataset.ind]); });
     const tl = document.getElementById('obsTimeline'); if (tl) { tl.max = Math.max(0, frames().length - 1); tl.value = O.fi; }
     const ins = document.getElementById('obsInspector'); if (ins) ins.innerHTML = inspectorHTML();
     const box = document.getElementById('obsTimelineBox'); if (box) { const sc = box.querySelector('.obs-feed'); const top = sc ? sc.scrollTop : 0; box.innerHTML = timelineHTML(); const n = box.querySelector('.obs-feed'); if (n) n.scrollTop = top; }
@@ -484,12 +615,16 @@
       case 'sheet': go('agents'); break;
       case 'liveNew': {
         const v = id => document.getElementById(id).value;
-        liveNew({ semente: Number(v('lvSeed')), habitantes: Number(v('lvPop')), condicao: v('lvCond'), cerebro: v('lvBrain'), turnos: 432 });
+        const params = {}; document.querySelectorAll('[data-param]').forEach(el => { if (el.value.trim() !== '') params[el.dataset.param] = el.value.trim(); });
+        const tk = v('lvTicks');
+        liveNew({ cenario: v('lvCen'), variante: v('lvVar'), params, semente: Number(v('lvSeed')), habitantes: Number(v('lvPop')), cerebro: v('lvBrain'), turnos: tk ? Number(tk) : null });
         break;
       }
     }
   }, true);
   document.addEventListener('change', e => {
+    if (e.target.id === 'lvCen') { O.liveCen = e.target.value; O.liveVar = null; render(); return; }
+    if (e.target.id === 'lvVar') { O.liveVar = e.target.value; render(); return; }
     if (e.target.id === 'obsRun') { stopObs(); O.key = e.target.value; O.fi = Math.min(O.fi, frames().length - 1); if (O.sel != null && personIdx(O.sel) < 0) O.sel = null; O.selBuilding = null; render(); }
   });
   document.addEventListener('input', e => { if (e.target.id === 'obsTimeline') { stopObs(); O.fi = Number(e.target.value); const b = document.getElementById('obsPlay'); if (b) b.innerHTML = icon('play') + 'Reproduzir'; refresh(); } });

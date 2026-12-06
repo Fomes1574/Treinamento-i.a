@@ -3,13 +3,13 @@ from __future__ import annotations
 
 import pytest
 
-from genesis_zumbi.brains.llm import LLMBrain
-from genesis_zumbi.brains.mock import MockBrain
-from genesis_zumbi.config import Scenario
-from genesis_zumbi.engine import Simulation
-from genesis_zumbi.entities import DEAD, DESTROYED
-from genesis_zumbi.eventlog import EventLog
-from genesis_zumbi.intent import Intent
+from genesis.brains.llm import LLMBrain
+from genesis.brains.mock import MockBrain
+from genesis.config import Scenario
+from genesis.engine import Simulation
+from genesis.entities import DEAD, DESTROYED
+from genesis.eventlog import EventLog
+from genesis.intent import Intent
 
 
 def test_same_db_twice_gets_unique_run_id(tmp_path):

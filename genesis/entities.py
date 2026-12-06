@@ -1,4 +1,4 @@
-"""Habitantes. O estado de infecção é oculto: só o motor o lê."""
+"""Habitantes. Estados ocultos (infecção, saúde exata) só o motor lê."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -46,6 +46,12 @@ class Person:
     danger: float = 0.0
     last_result: str = ""
     plan: dict | None = None
+    # estado físico e material genérico (usado pelos cenários de sociedade)
+    recursos: dict[str, float] = field(default_factory=dict)   # ex.: {"comida": 14, "dinheiro": 300}
+    saude: float = 1.0
+    fome: int = 0                  # dias seguidos sem comer o suficiente
+    distrito: str | None = None
+    causa_morte: str | None = None
 
     @property
     def acts(self) -> bool:

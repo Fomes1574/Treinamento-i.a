@@ -52,11 +52,32 @@ class Building:
         return (self.locked or self.barricades > 0) and not self.broken
 
 
+@dataclass
+class Gate:
+    """Portão num muro: fechado, só passa quem tem autorização (key_holders)."""
+    gid: str
+    name: str
+    pos: tuple[int, int]
+    locked: bool = True
+    broken: bool = False
+    door_hp: int = 60
+    hp_max: int = 60
+    barricades: int = 0
+    key_holders: set[str] = field(default_factory=set)
+
+    def door_closed(self) -> bool:
+        return self.locked and not self.broken
+
+
 class World:
     def __init__(self) -> None:
         self.walls: set[tuple[int, int]] = set()
         self.buildings: dict[str, Building] = {}
         self._interior: dict[tuple[int, int], Building] = {}
+        self.gates: dict[str, Gate] = {}
+        self.gate_at: dict[tuple[int, int], str] = {}
+        self.extra_walls: set[tuple[int, int]] = set()      # muros do cenário (para desenhar)
+        self.districts: dict[str, str] = {}                  # bid -> distrito
         self.door_at: dict[tuple[int, int], str] = {}
         for i, (name, kind) in enumerate(BUILDING_SPECS):
             col, row = i % 4, i // 4
@@ -73,6 +94,7 @@ class World:
             for cell in b.interior():
                 self._interior[cell] = b
         self._route_cache: dict = {}
+        self._grid_cache: bytes | None = None
 
     # --- geometria -------------------------------------------------------
     @staticmethod
@@ -85,7 +107,42 @@ class World:
         bid = self.door_at.get(p)
         if bid is not None and self.buildings[bid].door_closed():
             return False
+        gid = self.gate_at.get(p)
+        if gid is not None and self.gates[gid].door_closed():
+            return False
         return True
+
+    # --- muros e portões (cenários) --------------------------------------
+    def add_wall(self, cells, gates: list[tuple[str, str, tuple[int, int]]] = ()) -> None:
+        gate_cells = {g[2] for g in gates}
+        for c in cells:
+            if c not in gate_cells and self.in_bounds(c):
+                self.walls.add(c)
+                self.extra_walls.add(c)
+        for gid, name, pos in gates:
+            self.gates[gid] = Gate(gid, name, pos)
+            self.gate_at[pos] = gid
+            self.walls.discard(pos)
+        self._grid_cache = None
+        self._route_cache.clear()
+
+    def gate_near(self, p: tuple[int, int]) -> Gate | None:
+        for g in self.gates.values():
+            if self.dist(p, g.pos) <= 1:
+                return g
+        return None
+
+    def gates_open_for(self, pid: str) -> tuple[tuple[int, int], ...]:
+        return tuple(g.pos for g in self.gates.values() if pid in g.key_holders and g.door_closed())
+
+    def blocking_gate(self, start: tuple[int, int], goal: tuple[int, int]) -> Gate | None:
+        """Se abrir algum portão fechado resolveria a rota, devolve esse portão."""
+        closed = [g for g in self.gates.values() if g.door_closed()]
+        if not closed:
+            return None
+        if self.next_step(start, goal, tuple(g.pos for g in closed)) is not None:
+            return min(closed, key=lambda g: self.dist(start, g.pos))
+        return None
 
     def building_of(self, p: tuple[int, int]) -> Building | None:
         return self._interior.get(p)
@@ -103,7 +160,10 @@ class World:
         if p in self.walls:
             return True
         bid = self.door_at.get(p)
-        return bid is not None and self.buildings[bid].door_closed()
+        if bid is not None and self.buildings[bid].door_closed():
+            return True
+        gid = self.gate_at.get(p)
+        return gid is not None and self.gates[gid].door_closed()
 
     def line_of_sight(self, a: tuple[int, int], b: tuple[int, int]) -> bool:
         """Bresenham: paredes e portas fechadas bloqueiam (exceto as pontas)."""
@@ -137,7 +197,8 @@ class World:
                 return False
         return self.passable(b) or b in self.door_at
 
-    def next_step(self, start: tuple[int, int], goal: tuple[int, int]) -> tuple[int, int] | None:
+    def next_step(self, start: tuple[int, int], goal: tuple[int, int],
+                  opened: tuple[tuple[int, int], ...] = ()) -> tuple[int, int] | None:
         """BFS determinístico; devolve o próximo passo ou None se não houver rota.
 
         Mesma ordem de vizinhos e mesmo resultado da BFS original; mais rápida porque
@@ -147,6 +208,8 @@ class World:
         if start == goal:
             return start
         closed = tuple(b.door for b in self.buildings.values() if b.door_closed())
+        if self.gates:
+            closed += tuple(g.pos for g in self.gates.values() if g.door_closed() and g.pos not in opened)
         bs, bg = self._interior.get(start), self._interior.get(goal)
         if bs is not bg:
             for b in (bs, bg):
@@ -191,7 +254,7 @@ class World:
         return result
 
     def _static_grid(self) -> bytes:
-        g = getattr(self, "_grid_cache", None)
+        g = self._grid_cache
         if g is None:
             PW, PH = WIDTH + 2, HEIGHT + 2
             arr = bytearray(b"\x01" * (PW * PH))

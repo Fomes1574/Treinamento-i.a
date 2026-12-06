@@ -5,16 +5,16 @@ import sqlite3
 
 import pytest
 
-from genesis_zumbi.brains import Persona
-from genesis_zumbi.brains.chaos import ChaosBrain
-from genesis_zumbi.brains.llm import LLMBrain, ReplayClient
-from genesis_zumbi.brains.mock import MockBrain
-from genesis_zumbi.config import Scenario
-from genesis_zumbi.engine import Simulation
-from genesis_zumbi.entities import DEAD, DESTROYED, ZOMBIE
-from genesis_zumbi.eventlog import EventLog
-from genesis_zumbi.metrics import institutions, milestones
-from genesis_zumbi.perception import FORBIDDEN_TERMS, PHENOTYPE, render
+from genesis.brains import Persona
+from genesis.brains.chaos import ChaosBrain
+from genesis.brains.llm import LLMBrain, ReplayClient
+from genesis.brains.mock import MockBrain
+from genesis.config import Scenario
+from genesis.engine import Simulation
+from genesis.entities import DEAD, DESTROYED, ZOMBIE
+from genesis.eventlog import EventLog
+from genesis.metrics import institutions, milestones
+from genesis.perception import FORBIDDEN_TERMS, PHENOTYPE, render
 
 
 def make(seed=1000, condition="zombie_visible", brain=None, ticks=200, humans=20):

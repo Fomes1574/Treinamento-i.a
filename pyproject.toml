@@ -1,5 +1,5 @@
 [project]
-name = "genesis-zumbi"
+name = "genesis"
 version = "0.1.0"
 description = "Genesis — prova de conceito: surto zumbi numa cidade simulada com agentes autônomos"
 requires-python = ">=3.11"
@@ -10,7 +10,7 @@ claude = ["anthropic>=0.40"]
 dev = ["pytest>=8"]
 
 [tool.setuptools]
-packages = ["genesis_zumbi", "genesis_zumbi.brains"]
+packages = ["genesis", "genesis.brains", "genesis.cenarios"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

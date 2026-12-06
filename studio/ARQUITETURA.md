@@ -2,14 +2,14 @@
 
 ## Decisão
 
-A interface e a lógica modular do primeiro protótipo foram aprovadas pelo usuário. Na v0.3 o motor, a interface, a arte e a pesquisa estão todos na `main` (veja `docs/GUIA_COLABORACAO_GPT.md`). O Observatório consome o contrato `genesis-replay` v1 (`genesis_zumbi/export.py`) e o servidor local `genesis_zumbi/serve.py`.
+A interface e a lógica modular do primeiro protótipo foram aprovadas pelo usuário. Na v0.3 o motor, a interface, a arte e a pesquisa estão todos na `main` (veja `docs/GUIA_COLABORACAO_GPT.md`). O Observatório consome o contrato `genesis-replay` v1 (`genesis/export.py`) e o servidor local `genesis/serve.py`.
 
 ## Camadas
 
 - **Studio**: navegação, configurações, viewport, fichas, eventos e métricas. Não modifica diretamente entidades.
 - **Orquestrador** (a implementar): start/pause/resume/step/stop, fila de jobs, cancelamento e limites; execução Python fora da thread visual.
 - **Cognição**: MockBrain e LLMBrain existentes; preservar observação limitada, intenção tipada e fallback explícito. Modelo único compartilhado.
-- **Motor autoritativo**: fatos, tempo, colisões, eventos, percepção, validação e execução; partir de genesis_zumbi.
+- **Motor autoritativo**: fatos, tempo, colisões, eventos, percepção, validação e execução; partir de genesis.
 - **Cenários**: plugins com configuração validada, capacidades e métricas; começar pelo zumbi. Banco da Vida, sociedade, fantasia, interação e competição são planejados.
 - **Learning**: ambientes Gymnasium/PettingZoo e políticas treinadas, separados da inferência social. Checkpoints com versão de ambiente, seed e avaliação. Importar habilidade somente quando contrato de ações for compatível.
 - **Storage/Evaluation**: SQLite, histórico append-only, métricas, snapshots e replay. Evitar logs sensíveis.

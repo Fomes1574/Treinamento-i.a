@@ -66,6 +66,16 @@ class Observation:
     memories: list[Memory] = field(default_factory=list)
     places: list[str] = field(default_factory=list)
     salience: float = 0.0
+    # campos genéricos de universo (vazios no surto)
+    cenario: str = "surto"
+    acoes: list[str] = field(default_factory=list)
+    turnos_por_dia: int = 144
+    news: list[str] = field(default_factory=list)          # notícias e anúncios que chegaram agora
+    world_facts: list[str] = field(default_factory=list)   # o que todos sabem e muda com o tempo
+    market: str | None = None                              # preços e estoque, se estiver num mercado
+    projects: list[dict] = field(default_factory=list)     # projetos coletivos neste lugar
+    status: dict = field(default_factory=dict)             # números do próprio habitante (comida, dinheiro...)
+    markets: list[str] = field(default_factory=list)       # lugares onde se compra comida
 
     def all_strings(self) -> list[str]:
         out = [self.time_text, self.place, self.inside or "", self.door_note or "", self.last_result]
@@ -73,6 +83,7 @@ class Observation:
         out += self.witnessed + [h.text + (h.source or "") for h in self.heard] + self.self_state
         out += [p["texto"] for p in self.proposals] + [r["texto"] for r in self.rules]
         out += [m.text for m in self.memories]
+        out += self.news + self.world_facts + [self.market or ""] + [p["nome"] for p in self.projects]
         return out
 
 
@@ -85,10 +96,16 @@ def retrieve(memories: list[Memory], now: int, k: int = 5) -> list[Memory]:
 def render(obs: Observation, persona: str) -> str:
     """Texto entregue ao LLM. Contém somente o que está em `obs`."""
     lines = [f"{obs.time_text}. {persona}", f"Você está em: {obs.place}."]
+    if obs.world_facts:
+        lines.append("O que todos sabem: " + " ".join(obs.world_facts))
+    if obs.news:
+        lines.append("Notícias: " + " | ".join(obs.news))
     if obs.door_note:
         lines.append(obs.door_note)
     if obs.self_state:
         lines.append("Seu estado: " + "; ".join(obs.self_state) + ".")
+    if obs.market:
+        lines.append(obs.market)
     if obs.last_result:
         lines.append(f"Resultado da sua última ação: {obs.last_result}")
     lines.append("Você vê: " + ("; ".join(
@@ -113,6 +130,9 @@ def render(obs: Observation, persona: str) -> str:
         lines.append("Propostas em votação aqui: " + "; ".join(
             f'[{p["id"]}] "{p["texto"]}" de {p["autor"]} ({p["procedimento"]}, fecha em {p["fecha_em"]} turnos'
             + (f', seu voto: {p["meu_voto"]}' if p.get("meu_voto") else "") + ")" for p in obs.proposals) + ".")
+    if obs.projects:
+        lines.append("Projetos aqui: " + "; ".join(
+            f'[{p["id"]}] "{p["nome"]}" de {p["autor"]} ({p["progresso"]}% feito)' for p in obs.projects) + ".")
     if obs.memories:
         tag = {"vi": "vi", "ouvi": "ouvi", "fiz": "fiz", "pensei": "pensei"}
         lines.append("Lembranças: " + " | ".join(

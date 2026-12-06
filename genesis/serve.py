@@ -1,11 +1,14 @@
 """Servidor local do Genesis Studio (somente 127.0.0.1).
 
-  python -m genesis_zumbi.serve            # abre http://127.0.0.1:8765/
-  python -m genesis_zumbi.serve --port 9000
+  python -m genesis.serve            # abre http://127.0.0.1:8765/
+  python -m genesis.serve --port 9000
 
 Serve a pasta studio/ e uma API mínima de orquestração:
   GET  /api/ping
-  POST /api/sim/nova   {"semente":1000,"condicao":"zombie_visible","habitantes":30,"turnos":432,"cerebro":"mock"}
+  GET  /api/cenarios   catálogo: cenários, variantes, parâmetros (com ajuda)
+  POST /api/sim/nova   {"cenario":"meteoro","variante":"aviso_curto","params":{"capacidade_abrigo":15},
+                        "semente":1000,"habitantes":30,"turnos":365,"cerebro":"mock"}
+                       ("condicao" ainda é aceito como sinônimo de "variante")
   POST /api/sim/passo  {"n":1}         -> quadros novos, eventos novos, leis, lembranças
   GET  /api/sim/estado
 
@@ -22,7 +25,7 @@ from pathlib import Path
 
 from .brains.llm import LLMBrain, make_client
 from .brains.mock import MockBrain
-from .config import CONDITIONS, Scenario
+from .config import Scenario
 from .engine import Simulation
 from .eventlog import EventLog
 from .export import events_for_ui, frame, header, memories_for_ui
@@ -31,7 +34,7 @@ from .metrics import institutions, milestones, summarize
 STUDIO = Path(__file__).resolve().parent.parent / "studio"
 MAX_STEPS_PER_CALL = 144
 MAX_HUMANS = 300      # limite da interface; o motor aceita mais pela linha de comando
-MAX_TICKS = 4320      # 30 dias simulados
+MAX_TICKS = 4320      # 30 dias no surto (10 min/turno) ou ~11 anos nos cenários de 1 dia/turno
 
 
 class Session:
@@ -43,20 +46,24 @@ class Session:
 
     def new(self, cfg: dict) -> dict:
         seed = int(cfg.get("semente", 1000))
-        cond = cfg.get("condicao", "zombie_visible")
-        if cond not in CONDITIONS:
-            raise ValueError(f"condição inválida: {cond}")
-        n_humans, ticks = int(cfg.get("habitantes", 30)), int(cfg.get("turnos", 432))
+        cenario = str(cfg.get("cenario", "surto"))
+        cond = cfg.get("variante") or cfg.get("condicao") or None
+        params = cfg.get("params") or {}
+        if not isinstance(params, dict):
+            raise ValueError("params deve ser um objeto {nome: valor}")
+        n_humans = int(cfg.get("habitantes", 30))
+        ticks = cfg.get("turnos")
+        ticks = int(ticks) if ticks not in (None, "") else None
         if not 1 <= n_humans <= MAX_HUMANS:
             raise ValueError(f"habitantes deve estar entre 1 e {MAX_HUMANS}")
-        if not 1 <= ticks <= MAX_TICKS:
-            raise ValueError(f"turnos deve estar entre 1 e {MAX_TICKS}")
-        sc = Scenario(seed=seed, condition=cond, n_humans=n_humans, ticks=ticks)
+        sc = Scenario(seed=seed, cenario=cenario, condition=cond, n_humans=n_humans, ticks=ticks, params=params)
         sc.validate()
+        if not 1 <= sc.ticks <= MAX_TICKS:
+            raise ValueError(f"turnos deve estar entre 1 e {MAX_TICKS}")
         log = EventLog()
         brain_spec = str(cfg.get("cerebro", "mock"))
         brain = MockBrain(seed) if brain_spec == "mock" else LLMBrain(make_client(brain_spec), log, seed,
-                                                                     model_tag=brain_spec)
+                                                                     every=sc.llm_every, model_tag=brain_spec)
         with self.lock:
             self.sim = Simulation(sc, brain, log)
             self.last_seq = 0
@@ -72,10 +79,11 @@ class Session:
         row = sim.log.db.execute("SELECT MAX(seq) FROM events WHERE run_id=?", (sim.run_id,)).fetchone()
         self.last_seq = row[0] or self.last_seq
         return {"eventos": ev, "leis": institutions(sim.log), "lembrancas": memories_for_ui(sim),
-                "marcos": milestones(sim.log), "concluida": self.done()}
+                "marcos": milestones(sim.log) if sim.cfg.cenario == "surto" else {}, "concluida": self.done()}
 
     def done(self) -> bool:
-        return self.sim.tick >= self.sim.cfg.ticks or not self.sim.acting_humans()
+        return (self.sim.tick >= self.sim.cfg.ticks or not self.sim.acting_humans()
+                or self.sim.cenario.deve_parar())
 
     def step(self, n: int) -> dict:
         if self.sim is None:
@@ -125,7 +133,11 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/api/ping":
-            return self._json({"ok": True, "contrato": "genesis-replay", "versao": 1})
+            from .export import CONTRACT_VERSION
+            return self._json({"ok": True, "contrato": "genesis-replay", "versao": CONTRACT_VERSION})
+        if self.path == "/api/cenarios":
+            from .cenarios import catalogo
+            return self._json({"cenarios": catalogo()})
         if self.path == "/api/sim/estado":
             sim = SESSION.sim
             if sim is None:

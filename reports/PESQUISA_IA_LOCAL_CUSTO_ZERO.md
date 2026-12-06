@@ -10,7 +10,7 @@ A prova de conceito do zumbi já separa motor autoritativo, percepção parcial,
 
 Preservar `engine.py`, `world.py`, `perception.py`, `Intent`, `EventLog`, `experimento.py`, métricas e testes. O adaptador existente já envia JSON Schema ao Ollama. Não recomeçar o projeto nem transformar o cenário zumbi na arquitetura definitiva.
 
-Fontes: [motor](https://github.com/Fomes1574/Treinamento-i.a/blob/50cc39816dc9ba736ab4751c0ee19038087db11a/genesis_zumbi/engine.py), [cérebro](https://github.com/Fomes1574/Treinamento-i.a/blob/50cc39816dc9ba736ab4751c0ee19038087db11a/genesis_zumbi/brains/llm.py), [próximo passo](https://github.com/Fomes1574/Treinamento-i.a/blob/50cc39816dc9ba736ab4751c0ee19038087db11a/PROXIMO_PASSO.md).
+Fontes: [motor](https://github.com/Fomes1574/Treinamento-i.a/blob/50cc39816dc9ba736ab4751c0ee19038087db11a/genesis/engine.py), [cérebro](https://github.com/Fomes1574/Treinamento-i.a/blob/50cc39816dc9ba736ab4751c0ee19038087db11a/genesis/brains/llm.py), [próximo passo](https://github.com/Fomes1574/Treinamento-i.a/blob/50cc39816dc9ba736ab4751c0ee19038087db11a/PROXIMO_PASSO.md).
 
 ## 2. Hardware e restrições
 
@@ -131,7 +131,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install pydantic pytest
 .\.venv\Scripts\python.exe -m pytest -q
 ollama pull qwen3.5:4b
-.\.venv\Scripts\python.exe -m genesis_zumbi.run --brain ollama:qwen3.5:4b --humans 5 --ticks 36 --seed 1000 --db saida/q35_smoke.sqlite --report resultados/q35_smoke.md
+.\.venv\Scripts\python.exe -m genesis.run --brain ollama:qwen3.5:4b --humans 5 --ticks 36 --seed 1000 --db saida/q35_smoke.sqlite --report resultados/q35_smoke.md
 ```
 
 Usar um arquivo SQLite novo por execução enquanto run_id não for corrigido. Depois testar 10 humanos/144 ticks/seed 1000 com as condições `zombie_visible` e `control_no_symptoms`, bancos separados. Comparar mock, 4B, 9B e Ministral nas mesmas condições e sementes, começando por poucas execuções antes das dez sementes pareadas. Preservar mapa e mecânica de infecção durante a comparação.

@@ -1,4 +1,8 @@
-# Genesis — prova de conceito: 1 zumbi numa cidade pequena
+# Genesis — motor de universos sociais
+
+> **O zumbi é só um dos cenários.** O mesmo núcleo roda escassez de comida, meteoro, inflação, muro entre
+> periferia e centro e qualquer cenário em JSON. Veja [`docs/CENARIOS.md`](../docs/CENARIOS.md). Esta página descreve
+> o primeiro cenário, `surto`, e os princípios que valem para todos.
 
 Primeiro experimento do projeto Genesis (ver `PLANO.md` e os relatórios em `reports/`).
 Uma cidade com 30 habitantes, 12 prédios e um forasteiro que morde quem encontra. A pergunta é:
@@ -27,11 +31,11 @@ Precisa de Python 3.11+ e `pydantic`.
 pip install pydantic pytest
 
 # uma execução (cérebro por regras, sem LLM)
-python -m genesis_zumbi.run --seed 1000 --condition zombie_visible
-python -m genesis_zumbi.run --seed 1000 --condition control_no_symptoms --db saida/s1000.sqlite
+python -m genesis.run --seed 1000 --condition zombie_visible
+python -m genesis.run --seed 1000 --condition control_no_symptoms --db saida/s1000.sqlite
 
 # protocolo: 10 sementes pareadas x 2 condições
-python -m genesis_zumbi.experimento --seeds 10 --out resultados/experimento_mock_10sementes.md
+python -m genesis.experimento --seeds 10 --out resultados/experimento_mock_10sementes.md
 
 # testes de invariantes
 python -m pytest -q
@@ -41,13 +45,13 @@ python -m pytest -q
 
 ```bash
 # local, de graça, com Ollama (https://ollama.com): ollama pull qwen3:8b
-python -m genesis_zumbi.run --brain ollama:qwen3:8b --humans 12 --ticks 144 --db saida/llm.sqlite
+python -m genesis.run --brain ollama:qwen3:8b --humans 12 --ticks 144 --db saida/llm.sqlite
 
 # qualquer servidor compatível com OpenAI (vLLM, LM Studio, llama.cpp server)
-OPENAI_BASE_URL=http://localhost:8000/v1 python -m genesis_zumbi.run --brain openai:NOME_DO_MODELO
+OPENAI_BASE_URL=http://localhost:8000/v1 python -m genesis.run --brain openai:NOME_DO_MODELO
 
 # Claude (pip install anthropic; a chave fica numa variável de ambiente, nunca no repositório)
-ANTHROPIC_API_KEY=... python -m genesis_zumbi.run --brain claude:claude-haiku-5-5 --humans 10 --ticks 72
+ANTHROPIC_API_KEY=... python -m genesis.run --brain claude:claude-haiku-5-5 --humans 10 --ticks 72
 ```
 
 O LLM é chamado só quando algo saliente acontece (viu alguém estranho, ouviu um grito, há votação aberta)
@@ -84,7 +88,7 @@ atacou o atacante) e `t_first_label` (usou espontaneamente a palavra "zumbi"; co
 ## Estrutura
 
 ```
-genesis_zumbi/
+genesis/
   config.py        parâmetros do cenário
   world.py         mapa, prédios, portas, linha de visão, rotas
   entities.py      habitantes (estado de infecção oculto)
@@ -93,8 +97,13 @@ genesis_zumbi/
   engine.py        tick: percepção -> decisão -> validação -> efeitos -> registro
   eventlog.py      SQLite append-only + cache de LLM
   metrics.py       marcos, leis com autores, rede de avisos, relatório
-  brains/          mock (regras), chaos (testes), llm (Ollama / OpenAI-compat / Claude / replay)
-  run.py           uma execução
-  experimento.py   várias sementes x condições
-tests/test_invariantes.py
+  brains/          mock (regras; mock_sociedade.py para os cenários de sociedade), chaos (testes),
+                   llm (Ollama / OpenAI-compat / Claude / replay; prompt montado pelo cenário)
+  cenarios/        base.py (ganchos), surto.py, sociedade.py (escassez, meteoro, inflação, muro), catálogo + JSON
+  run.py           uma execução de qualquer cenário (--cenario, --variante, --param, --listar)
+  lote.py          muitas execuções em paralelo (cenários x variantes x sementes x varreduras)
+  experimento.py   protocolo do surto (sementes x condições)
+  export.py        contrato genesis-replay v2 para o Studio
+  serve.py         servidor local (127.0.0.1) do Studio
+tests/  test_invariantes.py, test_cenarios.py, test_correcoes.py, test_contrato_servidor.py, test_estresse.py, test_visual.py
 ```

@@ -20,8 +20,13 @@ class ChaosBrain:
     def decide(self, persona: Persona, obs: Observation) -> Intent:
         r = self.r
         refs = [v.ref for v in obs.visible] + ["Ninguém", "Fantasma"]
-        return Intent(
-            acao=r.choice(ACTIONS),
+        actions = obs.acoes or ACTIONS
+        extra = {}
+        if {"comprar", "vender", "dar", "roubar"} & set(actions):
+            extra = {"item": r.choice(["comida", "dinheiro"]), "quantidade": r.choice([0, 1, 3, 50, 99999]),
+                     "proposta_id": r.choice([p["id"] for p in obs.projects + obs.proposals] + ["j999", "p999"])}
+        fields = dict(
+            acao=r.choice(actions),
             destino=r.choice(obs.places + ["Lua", "rua"]),
             direcao=r.choice(["N", "S", "L", "O", "NE", "NO", "SE", "SO"]),
             alvo=r.choice(refs),
@@ -31,3 +36,5 @@ class ChaosBrain:
             voto=r.choice(["sim", "nao", "abstencao"]),
             perigo=round(r.random(), 2),
         )
+        fields.update(extra)
+        return Intent(**fields)

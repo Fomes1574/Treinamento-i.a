@@ -1,6 +1,7 @@
 """Métricas calculadas só a partir do registro de eventos (nunca do estado interno)."""
 from __future__ import annotations
 
+import json
 import statistics
 from collections import Counter
 
@@ -57,7 +58,30 @@ def milestones(log: EventLog) -> dict[str, dict[str, int | None]]:
     return m
 
 
+def run_info(log: EventLog) -> dict:
+    row = log.db.execute("SELECT seed, condition, brain, scenario_json FROM runs WHERE run_id=?",
+                         (log.run_id,)).fetchone()
+    cfg = json.loads(row[3]) if row and row[3] else {}
+    return {"seed": row[0] if row else None, "variante": row[1] if row else None, "cerebro": row[2] if row else None,
+            "cenario": cfg.get("cenario", "surto"), "config": cfg}
+
+
 def summarize(log: EventLog) -> dict:
+    info = run_info(log)
+    if info["cenario"] != "surto":
+        from .cenarios import get
+        end = log.events("fim")
+        fim = dict(end[-1]["payload"]) if end else {}
+        out = {"cenario": info["cenario"], "variante": info["variante"],
+               "indicadores_finais": fim.pop("indicadores", {}), "censo_final": fim}
+        out.update(get(info["cenario"]).resumo_extra(log))
+        out["propostas"] = len([e for e in log.events("propor_regra") if e["status"] == "accepted"])
+        rejected = Counter(e["type"] for e in log.events() if e["status"] == "rejected")
+        out["rejeitadas"] = dict(rejected)
+        out["origem_decisoes"] = dict(Counter(e["payload"].get("origem", "?") for e in log.events()
+                                              if e["status"] in ("accepted", "rejected")))
+        out["llm"] = log.llm_stats()
+        return out
     ms = milestones(log)
     out = {}
     for key in ("t_contact", "t_notice", "t_belief", "t_warn", "t_precaution", "t_first_label"):
@@ -89,13 +113,16 @@ def institutions(log: EventLog) -> list[dict]:
             continue
         p = e["payload"]
         props[p["proposta"]] = {"id": p["proposta"], "tick": e["tick"], "autor": names[e["actor"]],
-                                "predio": bnames[p["predio"]], "texto": p["texto"],
+                                "predio": bnames.get(p["predio"], p["predio"]), "texto": p["texto"],
                                 "procedimento": p["procedimento"], "votos": {names[e["actor"]]: "sim (autor)"},
                                 "resultado": "adotada" if p["procedimento"] == "decreto" else "aberta"}
     for e in log.events("votar"):
         if e["status"] == "accepted":
-            props[e["payload"]["proposta"]]["votos"][names[e["actor"]]] = e["payload"]["voto"]
+            if e["payload"]["proposta"] in props:
+                props[e["payload"]["proposta"]]["votos"][names[e["actor"]]] = e["payload"]["voto"]
     for e in log.events("votacao_encerrada"):
+        if e["payload"]["proposta"] not in props:
+            continue
         props[e["payload"]["proposta"]]["resultado"] = e["payload"]["resultado"]
         props[e["payload"]["proposta"]]["elegiveis"] = len(e["payload"].get("elegiveis", []))
     return list(props.values())
@@ -119,8 +146,37 @@ def tick_to_clock(tick: int | None, start_hour: int = 8, minutes: int = 10) -> s
     return f"dia {total // 1440 + 1}, {(total % 1440) // 60:02d}h{total % 60:02d}"
 
 
+def report_sociedade(log: EventLog, s: dict) -> str:
+    info = run_info(log)
+    lines = [f"# Execução {log.run_id}", "",
+             f"- Cenário: `{s['cenario']}` · Variante: `{s['variante']}` · Semente: {info['seed']} · Cérebro: `{info['cerebro']}`",
+             f"- Censo final: {s['censo_final']}", "", "## Indicadores finais", "", "| Indicador | Valor |", "|---|---|"]
+    for k, v in s["indicadores_finais"].items():
+        lines.append(f"| {k} | {v} |")
+    lines += ["", "## Resumo", ""]
+    skip = {"cenario", "variante", "indicadores_finais", "censo_final", "llm", "rejeitadas", "origem_decisoes"}
+    for k, v in s.items():
+        if k not in skip:
+            lines.append(f"- {k}: {v}")
+    lines += ["", "## Leis criadas pelos habitantes", ""]
+    inst = institutions(log)
+    if not inst:
+        lines.append("Nenhuma regra foi proposta.")
+    for p in inst[:40]:
+        lines.append(f"- **{p['id']}** (turno {p['tick']}, {p['predio']}) — \"{p['texto']}\" — proposta por "
+                     f"**{p['autor']}**, {p['procedimento']} → **{p['resultado']}** ({len(p['votos'])} votos)")
+    if len(inst) > 40:
+        lines.append(f"- … mais {len(inst) - 40}")
+    lines += ["", f"Ações rejeitadas pelo motor: {s['rejeitadas']}", f"Origem das decisões: {s['origem_decisoes']}"]
+    if s["llm"]["chamadas"]:
+        lines.append(f"Chamadas ao LLM: {s['llm']}")
+    return "\n".join(lines)
+
+
 def report_markdown(log: EventLog) -> str:
     s = summarize(log)
+    if s.get("cenario", "surto") != "surto":
+        return report_sociedade(log, s)
     run = log.db.execute("SELECT seed, condition, brain FROM runs WHERE run_id=?", (log.run_id,)).fetchone()
     lines = [f"# Execução {log.run_id}", "",
              f"- Semente: {run[0]} · Condição: `{run[1]}` · Cérebro: `{run[2]}`",

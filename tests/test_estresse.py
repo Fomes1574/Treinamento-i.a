@@ -12,15 +12,15 @@ from collections import Counter
 
 import pytest
 
-from genesis_zumbi.brains.chaos import ChaosBrain
-from genesis_zumbi.brains.mock import MockBrain
-from genesis_zumbi.config import Scenario
-from genesis_zumbi.engine import Simulation
-from genesis_zumbi.entities import DEAD, DESTROYED, HUMAN, INCUBATING, ZOMBIE
-from genesis_zumbi.eventlog import EventLog
-from genesis_zumbi.export import frame, record
-from genesis_zumbi.metrics import institutions, milestones, summarize
-from genesis_zumbi.world import World
+from genesis.brains.chaos import ChaosBrain
+from genesis.brains.mock import MockBrain
+from genesis.config import Scenario
+from genesis.engine import Simulation
+from genesis.entities import DEAD, DESTROYED, HUMAN, INCUBATING, ZOMBIE
+from genesis.eventlog import EventLog
+from genesis.export import frame, record
+from genesis.metrics import institutions, milestones, summarize
+from genesis.world import World
 
 
 def check_world(sim: Simulation) -> None:
@@ -124,7 +124,7 @@ def test_export_size_is_reasonable():
 def test_route_cache_matches_plain_bfs():
     """A busca de rota otimizada devolve exatamente o mesmo passo da BFS simples."""
     from collections import deque
-    from genesis_zumbi.world import NEIGHBORS8
+    from genesis.world import NEIGHBORS8
     import random
 
     w = World()

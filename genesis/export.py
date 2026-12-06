@@ -1,10 +1,15 @@
-"""Contrato motor -> interface ("genesis-replay", versão 1).
+"""Contrato motor -> interface ("genesis-replay", versão 2).
+
+Versão 2 (aditiva sobre a 1): bloco `universo` (cenário, variante, ações, indicadores), `mapa.muros`
+e `mapa.portoes`; por quadro, `ind` (indicadores globais), `x` (valores extras por pessoa, na ordem de
+`universo.campos_pessoa`) e `portoes`. Quadros podem ser amostrados (`meta.passo`).
 
 A interface é só consumidora: tudo o que ela mostra vem daqui, que vem do motor e do registro.
 O modo observador tem visão global; nada disto é enviado aos prompts dos habitantes.
 
 Uso:
-  python -m genesis_zumbi.export --seed 1002 --condition zombie_visible --out studio/data/demo_zumbi.js
+  python -m genesis.export --seed 1002 --condition zombie_visible --out studio/data/demo_zumbi.js
+  python -m genesis.export --cenario meteoro --variante aviso_curto --out studio/data/demo_meteoro.js
 """
 from __future__ import annotations
 
@@ -13,7 +18,7 @@ import json
 from pathlib import Path
 
 from .brains.mock import MockBrain
-from .config import CONDITIONS, Scenario
+from .config import Scenario
 from .engine import Simulation
 from .entities import DEAD, DESTROYED, HUMAN, INCUBATING, ZOMBIE
 from .eventlog import EventLog
@@ -21,25 +26,41 @@ from .metrics import institutions, milestones, summarize
 from .world import BUILDING_H, BUILDING_W, HEIGHT, WIDTH
 
 CONTRACT = "genesis-replay"
-CONTRACT_VERSION = 1
+CONTRACT_VERSION = 2
 STATUS_CODE = {HUMAN: 0, INCUBATING: 1, ZOMBIE: 2, DEAD: 3, DESTROYED: 4}
-SKIP_EVENTS = {"esperar", "mover", "ir_para", "mover_atacante", "surgimento", "crenca"}
+SKIP_EVENTS = {"esperar", "mover", "ir_para", "mover_atacante", "surgimento", "crenca",
+               "trabalhar", "comprar", "vender", "travessia"}
 
 
-def header(sim: Simulation) -> dict:
+def universo(sim: Simulation) -> dict:
+    cls, c = sim.cenario_cls, sim.cfg
+    info = cls.info()
+    return {"id": info["id"], "nome": info["nome"], "descricao": info["descricao"], "categoria": info["categoria"],
+            "variante": c.condition, "variante_ajuda": info["variantes_ajuda"].get(c.condition, ""),
+            "mundo": sim.cenario.fatos_publicos() if hasattr(sim.cenario, "fatos_publicos") else [],
+            "acoes": list(cls.ACOES), "indicadores_destaque": list(cls.INDICADORES_DESTAQUE),
+            "campos_pessoa": list(cls.CAMPOS_PESSOA), "params": c.params}
+
+
+def header(sim: Simulation, passo: int = 1) -> dict:
     w, c = sim.world, sim.cfg
     bnames = {b.bid: b.name for b in w.buildings.values()}
     return {
         "contrato": CONTRACT, "versao": CONTRACT_VERSION,
         "meta": {"run_id": sim.run_id, "semente": c.seed, "condicao": c.condition, "cerebro": sim.brain.name,
                  "hora_inicial": c.start_hour, "minutos_por_turno": c.minutes_per_tick, "turnos": c.ticks,
-                 "cenario": c.to_dict()},
+                 "cenario": c.to_dict(), "passo": passo},
+        "universo": universo(sim),
         "mapa": {"largura": WIDTH, "altura": HEIGHT,
                  "predios": [{"id": b.bid, "nome": b.name, "tipo": b.kind, "x0": b.x0, "y0": b.y0,
-                              "w": BUILDING_W, "h": BUILDING_H, "porta": list(b.door)} for b in w.buildings.values()]},
+                              "w": BUILDING_W, "h": BUILDING_H, "porta": list(b.door),
+                              "distrito": w.districts.get(b.bid)} for b in w.buildings.values()],
+                 "muros": sorted([list(cell) for cell in w.extra_walls]),
+                 "portoes": [{"id": g.gid, "nome": g.name, "pos": list(g.pos)} for g in w.gates.values()]},
         "pessoas": [{"id": p.pid, "nome": p.name, "idade": p.age, "profissao": p.job,
                      "casa": bnames.get(p.home), "trabalho": bnames.get(p.workplace) if p.workplace else None,
-                     "tracos": p.traits, "aparencia": p.appearance, "forasteiro": p.is_outsider}
+                     "tracos": p.traits, "aparencia": p.appearance, "forasteiro": p.is_outsider,
+                     "distrito": getattr(p, "distrito", None)}
                     for p in sorted(sim.people.values(), key=lambda q: q.pid)],
     }
 
@@ -52,10 +73,18 @@ def frame(sim: Simulation) -> dict:
         acao, pens, ok, res = sim.last_intent.get(p.pid, ("", "", True, ""))
         rows.append([p.pos[0], p.pos[1], STATUS_CODE[p.status], int(p.wounded),
                      round(p.danger, 2), acao, pens[:120], int(ok), res[:120]])
-    return {"t": sim.tick, "relogio": sim.time_text(sim.tick)[0],
-            "p": rows,
-            "portas": [[int(b.locked), b.barricades, int(b.broken)] for b in sim.world.buildings.values()],
-            "censo": sim.census()}
+    out = {"t": sim.tick, "relogio": sim.time_text(sim.tick)[0],
+           "p": rows,
+           "portas": [[int(b.locked), b.barricades, int(b.broken)] for b in sim.world.buildings.values()],
+           "censo": sim.census()}
+    ind = sim.cenario.indicadores()
+    if ind:
+        out["ind"] = ind
+    if sim.cenario_cls.CAMPOS_PESSOA:
+        out["x"] = [sim.cenario.campos_pessoa(p) for p in people]
+    if sim.world.gates:
+        out["portoes"] = [[int(g.locked), int(g.broken), g.door_hp] for g in sim.world.gates.values()]
+    return out
 
 
 def describe(e: dict, names: dict, bnames: dict) -> str | None:
@@ -90,12 +119,35 @@ def describe(e: dict, names: dict, bnames: dict) -> str | None:
         return f"Batidas na porta da {bnames.get(pay['predio'])} (resistência {pay['porta_hp']})"
     if typ == "porta_arrombada":
         return f"A porta da {bnames.get(pay['predio'])} foi arrombada"
+    # ---- cenários de sociedade
+    if typ in ("anuncio", "relatorio"):
+        return f"📢 {pay.get('texto', '')}"
+    if typ == "mudanca_mundo":
+        return f"O mundo mudou: {pay.get('param')} = {pay.get('valor')}"
+    if typ == "impacto":
+        return f"☄ O meteoro atingiu a cidade ({len(pay.get('protegidos', []))} pessoas protegidas em abrigos)"
+    if typ == "dar" and e["status"] == "accepted":
+        return f"{n(a)} deu {pay.get('quantidade', '')} {pay.get('item', '')} para {n(pay.get('alvo'))}"
+    if typ == "roubar" and e["status"] == "accepted":
+        alvo = n(pay["alvo"]) if pay.get("alvo") else bnames.get(pay.get("de"), "o mercado")
+        return f"{n(a)} tentou roubar {alvo}" + (" e conseguiu" if pay.get("sucesso") else " e foi pego(a)")
+    if typ == "projeto" and e["status"] == "accepted" and "nome" in pay:
+        return f"{n(a)} começou o projeto \"{pay['nome']}\" na {bnames.get(pay.get('predio'), '?')}"
+    if typ == "projeto_concluido":
+        return f"Projeto \"{pay.get('nome')}\" concluído na {bnames.get(pay.get('predio'), '?')}"
+    if typ == "acao_livre" and e["status"] == "accepted":
+        return f"{n(a)}: {pay.get('texto', '')}"
+    if typ == "forcar_porta" and e["status"] == "accepted":
+        return f"{n(a)} forçou {'o portão' if pay.get('portao') else 'uma porta'}"
+    if typ == "portao_arrombado":
+        return f"O {bnames.get(pay.get('portao'), 'portão')} foi arrombado"
     return None
 
 
 def events_for_ui(sim: Simulation, since_seq: int = 0) -> list[dict]:
     names = {p.pid: p.name if not p.is_outsider else f"forasteiro ({p.appearance})" for p in sim.people.values()}
     bnames = {b.bid: b.name for b in sim.world.buildings.values()}
+    bnames.update({g.gid: g.name for g in sim.world.gates.values()})
     out = []
     for e in sim.log.events():
         if e["seq"] <= since_seq or e["type"] in SKIP_EVENTS or e["status"] == "rejected":
@@ -112,20 +164,34 @@ def memories_for_ui(sim: Simulation, k: int = 40) -> dict:
             for pid, mems in sim.memories.items()}
 
 
-def record(sim: Simulation, ticks: int | None = None) -> dict:
-    data = header(sim)
+def passo_auto(sim: Simulation, ticks: int | None = None, max_quadros: int = 600) -> int:
+    n = ticks if ticks is not None else sim.cfg.ticks
+    return max(1, -(-n // max_quadros))
+
+
+def record(sim: Simulation, ticks: int | None = None, passo: int | None = None) -> dict:
+    passo = passo or passo_auto(sim, ticks)
+    data = header(sim, passo)
     frames = [frame(sim)]
     for _ in range(ticks if ticks is not None else sim.cfg.ticks):
         sim.step()
-        frames.append(frame(sim))
-        if not sim.acting_humans():
+        fim = not sim.acting_humans() or sim.cenario.deve_parar()
+        if sim.tick % passo == 0 or fim:
+            frames.append(frame(sim))
+        if fim:
             break
-    sim.log.emit(sim.tick, None, "fim", sim.census(), status="engine")
+    if frames[-1]["t"] != sim.tick:
+        frames.append(frame(sim))
+    final = sim.census()
+    ind = sim.cenario.indicadores()
+    if ind:
+        final["indicadores"] = ind
+    sim.log.emit(sim.tick, None, "fim", final, status="engine")
     sim.log.commit()
     data["frames"] = frames
     data["eventos"] = events_for_ui(sim)
     data["leis"] = institutions(sim.log)
-    data["marcos"] = milestones(sim.log)
+    data["marcos"] = milestones(sim.log) if sim.cfg.cenario == "surto" else {}
     data["resumo"] = summarize(sim.log)
     data["lembrancas"] = memories_for_ui(sim)
     return data
@@ -142,20 +208,28 @@ def write_js(data: dict, path: str | Path, key: str) -> None:
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1002)
-    ap.add_argument("--condition", choices=CONDITIONS, default="zombie_visible")
+    ap.add_argument("--cenario", default="surto")
+    ap.add_argument("--variante", "--condition", dest="variante", default=None)
+    ap.add_argument("--param", action="append", metavar="NOME=VALOR")
     ap.add_argument("--humans", type=int, default=30)
-    ap.add_argument("--ticks", type=int, default=432)
+    ap.add_argument("--ticks", type=int, default=None)
+    ap.add_argument("--passo", type=int, default=None, help="guardar 1 quadro a cada N turnos (padrão: automático)")
     ap.add_argument("--out", required=True, help=".js (para abrir sem servidor) ou .json")
     ap.add_argument("--key", default=None)
     args = ap.parse_args(argv)
-    sim = Simulation(Scenario(seed=args.seed, condition=args.condition, n_humans=args.humans, ticks=args.ticks),
-                     MockBrain(args.seed), EventLog())
-    data = record(sim)
+    from .run import parse_params
+    sc = Scenario(seed=args.seed, cenario=args.cenario, condition=args.variante, n_humans=args.humans,
+                  ticks=args.ticks if args.ticks is not None else (432 if args.cenario == "surto" else None),
+                  params=parse_params(args.param))
+    sc.validate()
+    sim = Simulation(sc, MockBrain(args.seed), EventLog())
+    data = record(sim, passo=args.passo)
     if args.out.endswith(".json"):
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     else:
-        write_js(data, args.out, args.key or f"{args.condition}-{args.seed}")
+        write_js(data, args.out, args.key or (f"{sc.condition}-{args.seed}" if args.cenario == "surto"
+                                               else f"{args.cenario}-{sc.condition}-{args.seed}"))
     print(f"{args.out}: {len(data['frames'])} quadros, {len(data['eventos'])} eventos, {len(data['leis'])} leis")
 
 
