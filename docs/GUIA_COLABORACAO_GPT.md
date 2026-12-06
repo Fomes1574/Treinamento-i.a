@@ -19,7 +19,7 @@
 
 ```bash
 pip install pydantic pytest          # uma vez
-python -m pytest -q                  # tem que passar tudo (hoje: 103 testes)
+python -m pytest -q                  # tem que passar tudo (hoje: 125 testes)
 node tests/visual/teste_visual.js    # se mexeu em studio/ (precisa de Node + Playwright)
 ```
 
@@ -37,13 +37,18 @@ Mensagem de commit em português, no formato `tipo(área): o que mudou`. Exemplo
 | Caminho | O que é | Quem manda |
 |---|---|---|
 | `PLANO.md` | Visão do projeto | Usuário |
-| `PROXIMO_PASSO.md` | Próxima tarefa concreta (teste com LLM local) | Atualize ao concluir |
-| `docs/` | Hardware, este guia | — |
+| `PROXIMO_PASSO.md` | Estado atual, o que já rodou com IA real e próximos passos | Atualize ao concluir |
+| `docs/ARQUITETURA.md` | Como o sistema funciona, módulo por módulo | Atualize ao mudar a estrutura |
+| `docs/PLANO_FIDELIDADE.md` | Prioridade atual: fidelidade à personalidade, modelos sem filtro | — |
+| `docs/` | Também: cenários, hardware, este guia | — |
 | `reports/`, `research_notes/` | Pesquisas, sempre em Markdown | — |
 | `genesis/` | **Motor** em Python: a autoridade sobre os fatos | Testes em `tests/` |
 | `genesis/cenarios/` | Universos plugáveis: `base.py` (ganchos), `surto.py`, `sociedade.py` (escassez, meteoro, inflação, muro) | Leia `docs/CENARIOS.md` |
 | `cenarios/` | Cenários do usuário em JSON (sem código) | — |
 | `genesis/cenarios/fisica.py`, `genesis/arbitro.py`, `genesis/brains/livre_arbitrio.py` | Física genérica (muro, chão, esconderijos, vigias), árbitro da ação livre e livre-arbítrio do mock | `tests/test_fisica.py` |
+| `genesis/psique.py` | Personalidade, passado, família, filhos e retrato do habitante | `tests/test_psique.py` |
+| `genesis/brains/llm.py` | Cérebro com LLM: prompts (`PROMPT_VERSION`), enquadramento, reflexão, rotina permitida | Mudou um prompt? Suba a versão |
+| `genesis/bancada.py` | Bancada de fidelidade de modelos e prompts | `tests/test_bancada.py` |
 | `genesis/lote.py` | Muitas execuções: cenários × variantes × sementes × varreduras | — |
 | `genesis/export.py` | Contrato motor → interface `genesis-replay` v2 | Mudou? Suba a versão |
 | `genesis/serve.py` | Servidor local (somente 127.0.0.1) que liga o Studio ao motor | — |
@@ -53,7 +58,7 @@ Mensagem de commit em português, no formato `tipo(área): o que mudou`. Exemplo
 | `studio/assets/` | Renders (webp) e calibração (`cidade_motor.json/.js`) | Gerados |
 | `studio/data/` | Replays reais embutidos (gerados por `export.py`) | Gerados |
 | `resultados/` | Relatórios `.md` de execuções (os `.sqlite` ficam fora do git) | Gerados |
-| `tests/` | Invariantes, correções, contrato/servidor, estresse, visual | — |
+| `tests/` | Invariantes, cenários, física, psique e liberdade, bancada, correções, contrato/servidor, estresse, visual | — |
 
 ## 4. Como rodar
 
@@ -103,6 +108,9 @@ blender --background --python studio/blender/cidade_motor.py
    sem avisar. Se mudarem, regenere `resultados/` e explique no commit.
 9. **Sem segredos.** Chaves só em variáveis de ambiente. O servidor só escuta em `127.0.0.1`.
 10. **Honestidade.** Separe o que foi medido do que é interpretação. Uma semente é um caso, não uma conclusão.
+11. **Liberdade, nunca obrigação.** O motor permite todos os desfechos e não empurra para nenhum. O prompt
+    descreve quem a pessoa é e o que ela vive, nunca o que deve sentir ou fazer (há testes para isso). Traços
+    pesam na probabilidade e nunca decidem sozinhos. Com LLM, só o modelo escolhe atos que não são rotina.
 
 ## 6. Contrato `genesis-replay` v2 (resumo)
 
@@ -125,7 +133,7 @@ e z em metros. Os valores estão em `studio/assets/cidade_motor.json`.
 
 ## 7. Divisão de trabalho sugerida
 
-- **Precisa do PC do usuário (RTX 5060):** teste com LLM local (Ollama + qwen3.5:4b) descrito em
-  `PROXIMO_PASSO.md`. O resultado vai para `resultados/` na `main`.
+- **Precisa do PC do usuário (RTX 5060):** bancada de fidelidade e rodadas com LLM local (Ollama), descritas em
+  `PROXIMO_PASSO.md`. Os resultados vão para `resultados/` na `main`.
 - **Pode ser feito em qualquer lugar:** motor, testes, Studio, arte e documentação.
 - Ao terminar uma etapa, atualize `PROXIMO_PASSO.md` com o que mudou e com o próximo passo.

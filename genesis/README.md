@@ -44,8 +44,8 @@ python -m pytest -q
 ### Com IA de linguagem (os agentes escrevem as próprias falas e leis)
 
 ```bash
-# local, de graça, com Ollama (https://ollama.com): ollama pull qwen3:8b
-python -m genesis.run --brain ollama:qwen3:8b --humans 12 --ticks 144 --db saida/llm.sqlite
+# local, de graça, com Ollama (https://ollama.com): ollama pull qwen3.5:4b
+python -m genesis.run --brain ollama:qwen3.5:4b --humans 12 --ticks 144 --db saida/llm.sqlite
 
 # qualquer servidor compatível com OpenAI (vLLM, LM Studio, llama.cpp server)
 OPENAI_BASE_URL=http://localhost:8000/v1 python -m genesis.run --brain openai:NOME_DO_MODELO
@@ -82,8 +82,12 @@ atacou o atacante) e `t_first_label` (usou espontaneamente a palavra "zumbi"; co
 - O mock reage a palavras-chave das descrições. É uma linha de base e uma ablação, não um modelo de psicologia.
 - Os parâmetros da infecção (mordida 35% por turno, incubação de 6 a 18 h, zumbi com metade da velocidade)
   são **chutes iniciais para calibrar**, não dados de fonte.
-- Sem comida, sono, armas ou família por enquanto. As leis aprovadas não são impostas pelo motor: elas
-  só existem como texto aceito pelo grupo, como na vida real, até alguém agir para fazê-las cumprir.
+- No surto não há comida, sono nem filhos (os cenários de sociedade têm comida, dinheiro, família e filhos). As
+  leis aprovadas não são impostas pelo motor: elas só existem como texto aceito pelo grupo, como na vida real,
+  até alguém agir para fazê-las cumprir.
+
+A arquitetura completa, com os cenários de sociedade, a psique e o cérebro LLM, está em
+[`docs/ARQUITETURA.md`](../docs/ARQUITETURA.md).
 
 ## Estrutura
 
@@ -91,19 +95,24 @@ atacou o atacante) e `t_first_label` (usou espontaneamente a palavra "zumbi"; co
 genesis/
   config.py        parâmetros do cenário
   world.py         mapa, prédios, portas, linha de visão, rotas
-  entities.py      habitantes (estado de infecção oculto)
+  entities.py      habitantes (estado oculto, recursos, traços, passado, laços, filhos, perdas)
+  psique.py        personalidade, passado, família e retrato do habitante (disposição, nunca ação)
   intent.py        esquema Pydantic das intenções
   perception.py    observação e texto para o LLM (sem vazamento)
   engine.py        tick: percepção -> decisão -> validação -> efeitos -> registro
   eventlog.py      SQLite append-only + cache de LLM
+  arbitro.py       ação livre em texto -> peça física (regras ou LLM), sem julgar
   metrics.py       marcos, leis com autores, rede de avisos, relatório
-  brains/          mock (regras; mock_sociedade.py para os cenários de sociedade), chaos (testes),
-                   llm (Ollama / OpenAI-compat / Claude / replay; prompt montado pelo cenário)
-  cenarios/        base.py (ganchos), surto.py, sociedade.py (escassez, meteoro, inflação, muro), catálogo + JSON
+  brains/          mock (regras; mock_sociedade.py + livre_arbitrio.py nos cenários de sociedade), chaos (testes),
+                   llm (Ollama / OpenAI-compat / Claude / replay; enquadramento, reflexão, cognição em camadas)
+  cenarios/        base.py (ganchos), surto.py, sociedade.py (escassez, meteoro, inflação, muro),
+                   fisica.py (muro, arremesso, chão, esconderijos, vigias), catálogo + JSON
   run.py           uma execução de qualquer cenário (--cenario, --variante, --param, --listar)
   lote.py          muitas execuções em paralelo (cenários x variantes x sementes x varreduras)
   experimento.py   protocolo do surto (sementes x condições)
   export.py        contrato genesis-replay v2 para o Studio
   serve.py         servidor local (127.0.0.1) do Studio
-tests/  test_invariantes.py, test_cenarios.py, test_correcoes.py, test_contrato_servidor.py, test_estresse.py, test_visual.py
+  bancada.py       bancada de fidelidade (situações x personalidades x modelos x prompts)
+tests/  test_invariantes.py, test_cenarios.py, test_correcoes.py, test_fisica.py, test_psique.py, test_bancada.py,
+        test_contrato_servidor.py, test_estresse.py, test_visual.py
 ```

@@ -13,6 +13,8 @@ Documento de continuidade para Claude, ChatGPT, Codex e demais colaboradores. Co
 | Gabinete | Gamer; modelo não confirmado |
 | Sistema operacional | Windows indicado pelo uso anterior do computador; edição, build e driver NVIDIA ainda devem ser verificados |
 
+**Verificado no uso em 6/12/2026:** Windows com PowerShell, Python 3.12, pydantic 2.14, pytest 9.2 e Ollama funcionando. Com `qwen3.5:4b` e 12 habitantes, o motor obteve 100% de JSON válido e 1,8 s por chamada em média (4,1 s numa rodada curta, com o modelo ainda carregando).
+
 O usuário demonstrou interesse em ampliar a RAM para 32 GB ou 64 GB, mas não confirmou compra ou instalação. O perfil obrigatório de compatibilidade inicial continua sendo **16 GB RAM e 8 GB VRAM**.
 
 ## Restrições de engenharia

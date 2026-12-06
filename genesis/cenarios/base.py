@@ -49,9 +49,9 @@ class Cenario:
     VARIANTES_AJUDA: dict[str, str] = {}
     VARIANTE_PADRAO = "padrao"
     ACOES: tuple[str, ...] = ACOES_NUCLEO
-    DEPENDENTES = False
+    DEPENDENTES = False                       # filhos pequenos fora do mapa (psique.py); precisa de comida
     MEMORIAS_POR_TURNO = 5                    # lembranças recuperadas por turno (recência x importância)
-    MEMORIAS_UNICAS = False                   # a mesma frase repetida conta uma vez só                       # filhos pequenos fora do mapa (psique.py); precisa de comida
+    MEMORIAS_UNICAS = False                   # a mesma frase repetida conta uma vez só
     RNG_EXTRA: tuple[str, ...] = ()           # geradores extras (anexados depois dos do núcleo)
     INDICADORES_DESTAQUE: tuple[str, ...] = ()
     CAMPOS_PESSOA: tuple[str, ...] = ()       # valores extras por pessoa exportados por quadro

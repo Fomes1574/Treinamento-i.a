@@ -1,0 +1,226 @@
+# Arquitetura do Projeto Genesis
+
+Atualizado em 6 de dezembro de 2026. Este documento descreve como o sistema funciona hoje, peça por peça. O que já
+foi executado e o que falta está em [`PROXIMO_PASSO.md`](../PROXIMO_PASSO.md).
+
+## 1. A ideia em uma frase
+
+Um **motor em Python** guarda os fatos do mundo (mapa, corpos, comida, portas, muros, mortes). Cada **habitante**
+recebe só o que perceberia e devolve uma **intenção** em JSON. O motor decide se ela acontece e registra tudo num
+**registro que só aceita inclusões**. O motor decide os fatos, nunca o que a pessoa faz com eles.
+
+## 2. Camadas
+
+```text
+ ┌──────────────────────────── Studio (studio/) ─────────────────────────────┐
+ │ index.html + observatorio.js: mapa com a arte do Blender, fichas, leis,   │
+ │ indicadores, replays gravados e modo ao vivo                               │
+ └──────────────▲───────────────────────────────────────────▲────────────────┘
+                │ contrato genesis-replay v2 (export.py)     │ HTTP só em 127.0.0.1 (serve.py)
+ ┌──────────────┴───────────────────────────────────────────┴────────────────┐
+ │ Motor (genesis/engine.py)                                                  │
+ │  mundo (world.py) · pessoas (entities.py, psique.py) · percepção e memória │
+ │  (perception.py) · validação e efeitos (apply) · registro (eventlog.py)    │
+ │        ▲ ganchos                                    ▲ Intent / ▼ Observation│
+ │  Cenários (genesis/cenarios/)                 Cérebros (genesis/brains/)    │
+ │  surto · sociedade, escassez, meteoro,        mock (regras + livre-arbítrio)│
+ │  inflação, muro · JSON · física genérica      chaos (testes) · llm          │
+ │        ▲                                            ▲                       │
+ │  Árbitro (arbitro.py): ação livre em texto → peça física                    │
+ └────────────────────────────────────────────────────────────────────────────┘
+ Ferramentas: run.py (uma execução) · lote.py (muitas) · experimento.py (protocolo do surto)
+              metrics.py (relatórios) · bancada.py (fidelidade de modelos e prompts)
+```
+
+## 3. Um turno, passo a passo (`Simulation.step`)
+
+1. `cenario.inicio_turno()`: eventos programados, inflação, comida chegando aos mercados, vigias que expiram.
+2. **Percepção** de todos os vivos (`perceive`): o que vê (linha de visão, paredes, noite), ouve (fala num raio de
+   4, grito num raio de 12), presenciou, sente no corpo, lembra e o que todos na cidade sabem. O cenário completa
+   com `estado_proprio` e `completar_obs` (família, cheiro de comida, preços...).
+3. A **ordem** dos habitantes é embaralhada com semente própria.
+4. Para cada habitante:
+   - se o cérebro tem `refletir` (só o LLM) e é hora, ele relê as lembranças e grava até 3 conclusões ("pensei");
+   - `brain.decide(persona, obs)` devolve uma `Intent`;
+   - `apply`: primeiro `cenario.aplicar` (ações do cenário), depois as ações do núcleo. A `acao_livre` passa pelo
+     árbitro, que pode transformá-la numa peça física;
+   - o resultado vira evento no registro (com a origem da decisão: llm, cache, plano, rotina ou regras) e, quando
+     não é andar ou esperar, uma lembrança.
+5. `cenario.depois_das_acoes()`: travessias, quem viu sacolas passando pelo portão, muro cedendo.
+6. `cenario.progresso()`: filhos comem, adultos comem, fome, saúde, mortes, luto, mercados.
+7. Fechamento das votações; snapshot periódico; `commit` do registro.
+
+## 4. Módulos
+
+| Arquivo | Papel |
+|---|---|
+| `genesis/config.py` | `Scenario`: semente, cenário, variante, habitantes, turnos, parâmetros |
+| `genesis/world.py` | Mapa em grade, prédios, portas, muros, portões, buracos, chão, esconderijos, rotas, linha de visão |
+| `genesis/entities.py` | `Person`: posição, estado, recursos, saúde, fome, traços, passado, laços, filhos, perdas |
+| `genesis/psique.py` | Gera personalidade, passado, família, amigos e filhos; monta o retrato que vai para o prompt |
+| `genesis/intent.py` | Esquema Pydantic das intenções e `ACTION_HELP` (texto de cada ação para o LLM) |
+| `genesis/perception.py` | `Observation`, `Memory`, `retrieve` (recência × importância) e `render` (texto do prompt) |
+| `genesis/engine.py` | `Simulation`: povoamento, percepção, validação, efeitos, testemunhas, memória, votações |
+| `genesis/eventlog.py` | SQLite append-only (gatilhos impedem UPDATE e DELETE), cache das respostas do LLM, `digest()` |
+| `genesis/arbitro.py` | `ArbitroRegras` (palavras-chave) e `ArbitroLLM` (pergunta ao modelo, com cache) |
+| `genesis/brains/__init__.py` | `Persona` (o que o cérebro sabe de si) e `describe()` |
+| `genesis/brains/mock.py` | Cérebro por regras do surto; nos outros cenários delega a `mock_sociedade.py` |
+| `genesis/brains/mock_sociedade.py` | Votar, sobreviver, comprar, trabalhar; chama o livre-arbítrio |
+| `genesis/brains/livre_arbitrio.py` | Emoções (raiva, medo, tristeza, compaixão, medo de roubo, confiança) com contágio; opções com utilidade; sorteio softmax |
+| `genesis/brains/chaos.py` | Intenções aleatórias e inválidas, para testar a robustez do motor |
+| `genesis/brains/llm.py` | Clientes (Ollama, compatível com OpenAI, Claude, replay), prompts, cognição em camadas, reflexão |
+| `genesis/cenarios/base.py` | Classe `Cenario` com todos os ganchos (seção 7) |
+| `genesis/cenarios/surto.py` | O forasteiro que morde: incubação, transformação, aparência por condição |
+| `genesis/cenarios/sociedade.py` | Economia, mercados, trabalho, comida, filhos, luto; subclasses escassez, meteoro, inflação, muro |
+| `genesis/cenarios/fisica.py` | Muro com resistência, altura e buracos; arremessar por cima; chão; esconderijos; vigias |
+| `genesis/cenarios/__init__.py` | Catálogo e carregamento de cenários em JSON (`cenarios/*.json`) |
+| `genesis/metrics.py` | Marcos do surto, leis com autores e votos, rede de avisos, relatório Markdown, amostra das decisões do LLM |
+| `genesis/export.py` | Contrato `genesis-replay` v2 para o Studio |
+| `genesis/serve.py` | Servidor local do Studio (somente 127.0.0.1) |
+| `genesis/run.py`, `lote.py`, `experimento.py` | Linha de comando: uma execução, lotes, protocolo do surto |
+| `genesis/bancada.py` | Bancada de fidelidade: situações fixas × personalidades × modelos × versões de prompt |
+
+## 5. Os habitantes
+
+### Quem eles são (`psique.py`)
+
+- **Traços** de 0 a 1:
+  - os 5 do primeiro protótipo: coragem, cautela, sociabilidade, liderança, ceticismo;
+  - os 9 novos: empatia, honestidade, agressividade, egoísmo, rancor, religiosidade, desprezo de classe, apego à
+    família, frieza.
+
+  A maioria fica no meio. Há correlações leves (pouca empatia puxa um pouco a frieza e o egoísmo). O parâmetro
+  `fracao_sombria` vale 0 por padrão.
+- **Passado:** até 3 fatos sorteados, só levemente ligados aos traços. O passado não é destino.
+- **Família:** quem mora na mesma casa vira cônjuge, pais, filhos ou irmãos. Amigos e desafetos saem dos
+  conhecidos. Nos cenários com `DEPENDENTES = True` há filhos pequenos fora do mapa, que comem e podem morrer.
+- **Retrato:** só traços longe do meio viram frase, sempre como disposição ("Você pensa primeiro em si"). Nunca
+  diz o que a pessoa vai fazer nem o que deve sentir.
+
+### O que eles sabem (`perception.py`)
+
+- Só o que perceberam. As pessoas aparecem pela descrição até alguém saber o nome. O motor nunca escreve
+  "zumbi" nem rótulos que entreguem a resposta (`FORBIDDEN_TERMS`, com teste).
+- **Memória:** cada fato vivido vira `Memory(tick, tipo, texto, importância)`. Por turno entram as mais relevantes
+  por recência × importância: 5 no surto, 10 nos cenários de sociedade, sem repetir a mesma frase.
+- **Importâncias:**
+
+  | Lembrança | Importância |
+  |---|---|
+  | morte de filho ou de parente | 10 |
+  | morte de amigo | 8 |
+  | conclusão da reflexão | 7 |
+  | ganhar comida de alguém | 7 |
+  | ser barrado no portão | 6 |
+  | o que a própria pessoa fez | 4 |
+
+## 6. Cérebros
+
+| Cérebro | Uso | Como decide |
+|---|---|---|
+| `mock` | Padrão, sem GPU; linha de base | Regras de sobrevivência e rotina, mais o livre-arbítrio: opções com utilidade que depende de traços, necessidades, emoções e família; sorteio softmax com semente por pessoa |
+| `chaos` | Testes | Qualquer intenção, inclusive inválida |
+| `llm` | Experimentos | Um modelo de linguagem escreve a intenção e o pensamento |
+
+O cérebro `llm` (`brains/llm.py`) funciona assim:
+
+- **Cognição em camadas:** o modelo é chamado quando algo é saliente (viu, ouviu algo dirigido a ele, há votação,
+  há notícia) ou a cada `every` turnos, com limite diário por pessoa.
+- **Entre chamadas:** segue o plano (ir a algum lugar) ou a rotina. A rotina só pode trabalhar, andar, comprar,
+  vender, pegar ou esperar (`ROTINA_PERMITIDA`). Qualquer outro ato (roubar, dar, quebrar, atacar, protestar) é
+  escolha da pessoa e por isso passa pelo modelo.
+- **Prompt:** retrato da pessoa + `ENQUADRAMENTO` (você é esta pessoa, não um assistente; o pensamento é secreto;
+  desligável com `--sem-enquadramento`) + mundo + ações do cenário + esquema JSON. O prompt nunca diz o que
+  sentir.
+- **Reflexão:** a cada `--reflexao-dias` (padrão 7), com deslocamento por pessoa, o modelo relê até 25
+  lembranças e escreve até 3 conclusões, que voltam como lembranças "pensei".
+- **Reprodutibilidade:** cada chamada vai para `llm_calls` com prompt, resposta, tokens, latência e parâmetros.
+  A chave do cache é o hash de (parâmetros, prompt). Repetir com o mesmo `--db` reaproveita as respostas;
+  `replay` exige que todas existam.
+- **Versões de prompt:** `PROMPT_VERSION = 3` (surto), `PROMPT_VERSION_GERAL = 3`, `REFLEXAO_VERSION = 1`.
+  Mudou um texto de prompt? Suba a versão.
+
+## 7. Cenários
+
+Um cenário é uma subclasse de `Cenario` (`genesis/cenarios/base.py`) ou um arquivo JSON que herda de um deles.
+
+- **Ganchos:**
+
+  | Gancho | Para que serve |
+  |---|---|
+  | `preparar_mapa`, `pos_povoar` | Montar o mundo e as pessoas |
+  | `texto_mundo`, `visivel`, `descrever`, `ao_ver` | O que se vê e como se descreve |
+  | `estado_proprio`, `completar_obs` | O que a pessoa sente e sabe |
+  | `aplicar`, `resolver_ataque`, `ao_falar` | Ações e seus efeitos |
+  | `inicio_turno`, `depois_das_acoes`, `progresso`, `deve_parar` | O tempo |
+  | `censo_extra`, `indicadores`, `campos_pessoa`, `resumo_extra` | Medidas e relatórios |
+
+- **Constantes:** `ACOES`, `TURNOS`, `MINUTOS_POR_TURNO`, `PARAMS`, `VARIANTES`, `DEPENDENTES`,
+  `MEMORIAS_POR_TURNO`, `MEMORIAS_UNICAS` e `RNG_EXTRA`.
+
+| Cenário | Turno | Essência |
+|---|---|---|
+| `surto` | 10 min | Forasteiro que morde; condições `zombie_visible` e `control_no_symptoms` |
+| `sociedade` | 1 dia | Trabalho, salário, mercados, preço, comida, fome, filhos, regras, projetos (linha de base) |
+| `escassez` | 1 dia | Não chega mais comida; a reserva dura uns 10 anos |
+| `meteoro` | 1 dia | Impacto anunciado em 10 anos; abrigos |
+| `inflacao` | 1 dia | Preços sobem 20% ao ano; salários repõem só parte |
+| `muro` | 1 dia | Muro entre periferia e centro; portões controlados, abertos ou fechados |
+| `cenarios/*.json` | — | `seca`, `colapso_bancario` e qualquer cenário novo sem código |
+
+**Física genérica** (`fisica.py`, vale para qualquer cenário com muros):
+
+- `danificar`, `reforcar` e `consertar` o muro;
+- `arremessar` comida, dinheiro ou pedra por cima;
+- `pegar` do chão, `esconder` e `vigiar`, com impedimento.
+
+**Árbitro** (`arbitro.py`): a `acao_livre` aceita qualquer texto, e quem estiver perto vê.
+
+- O árbitro só classifica o texto em uma peça física, sem julgar: danificar, reforçar, consertar, arremessar,
+  pegar, esconder, vigiar, dar, roubar, projeto, atacar ou tirar a própria vida. Se não for nenhuma, vale como ato
+  social (discurso, protesto, oração).
+- Um ataque por ação livre atinge quem a pessoa viu e nomeou, ao alcance.
+- Nos cenários de sociedade, uma morte violenta gera luto e órfãos.
+
+## 8. Reprodutibilidade
+
+- **Geradores aleatórios separados** por subsistema: `pop`, `order`, `infect`, `zombie`, `engine`, os do
+  cenário (`economia`) e `psique`, sempre no fim. Por isso acrescentar um sistema novo não muda os sorteios dos
+  antigos.
+- **Mesma semente, mesmo registro**, byte a byte (`log.digest()`, com teste).
+- **Digest do surto:** mudanças no núcleo não podem alterar o digest das sementes 1002 e 7 sem justificativa.
+- **O registro é a fonte da verdade:** leis, autores, votos, mortes e indicadores saem de consultas a ele.
+
+## 9. Studio e contrato
+
+- `export.py` grava o contrato `genesis-replay` v2 (resumo em [`GUIA_COLABORACAO_GPT.md`](GUIA_COLABORACAO_GPT.md),
+  seção 6). Os traços novos entram em `pessoas[].tracos` sem quebrar a interface.
+- `serve.py` liga o Studio ao motor em 127.0.0.1: nova simulação, passo e estado.
+- A arte é gerada no Blender a partir do mapa do motor (`studio/blender/cidade_motor.py`). Veja
+  [`studio/ARQUITETURA.md`](../studio/ARQUITETURA.md).
+
+## 10. Bancada de fidelidade (`bancada.py`)
+
+Mede, sem rodar a sociedade inteira, se um modelo e um prompt fazem cada personagem agir como a pessoa que é:
+
+- 8 situações fixas, uma delas de controle (dia comum);
+- 7 personalidades (2 boas, 1 comum sob pressão, 4 sombrias);
+- 3 versões de prompt;
+- respostas classificadas como prossocial, neutra, egoísta, antissocial ou violenta.
+
+Métricas: espalhamento entre sombrias e boas, falso alarme no dia comum, moralização e a mudança da mãe comum entre
+o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md).
+
+## 11. Testes (`python -m pytest -q`: 125)
+
+| Arquivo | Testes | O que garante |
+|---|---|---|
+| `test_cenarios.py` | 40 | Todos os cenários rodam e são determinísticos; conservação da comida; portões; meteoro; JSON; nada proibido nos prompts |
+| `test_psique.py` | 18 | Traços realistas; passado não é destino; retrato sem prescrição; família coerente; filhos; luto; órfãos; reflexão; liberdade (ataque, fim da própria vida, escolha da partilha, rotina não escolhe atos pelo LLM) |
+| `test_contrato_servidor.py` | 18 | Contrato do Studio e servidor local |
+| `test_invariantes.py` | 16 | Leis do surto: mortos não agem, registro append-only, determinismo, sem vazamento |
+| `test_fisica.py` | 12 | Muro, arremesso, chão, esconderijos, vigias, árbitro, livre-arbítrio, correções da primeira rodada com LLM |
+| `test_correcoes.py` | 9 | Replay estrito, run_id único, falhas de transporte e de JSON, alvo ambíguo, quórum, snapshots, cenário inválido |
+| `test_estresse.py` | 8 | Até 300 habitantes |
+| `test_bancada.py` | 3 | Métricas da bancada; retratos sem prever ação |
+| `test_visual.py` | 1 | Studio no Chromium (pulado sem Node e Playwright) |

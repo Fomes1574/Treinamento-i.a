@@ -196,6 +196,18 @@ Nenhuma credencial deve ser versionada. Usar configuração local e variáveis d
 | 8 | Integração opcional entre agentes generativos e habilidades treinadas | Ações aprendidas utilizáveis pelo motor com limites claros |
 | 9 | Otimização, novos cenários e escala | Benchmarks de CPU, RAM, GPU, latência e custo por agente |
 
+**Situação em 6 de dezembro de 2026** (detalhes em [`PROXIMO_PASSO.md`](PROXIMO_PASSO.md)):
+
+| Fase | Situação |
+| --- | --- |
+| 0 | Feita: contratos de intenção, eventos, cenários e replay, com testes |
+| 1 | Feita: núcleo reproduzível com mapa, tempo, comida, dinheiro, saúde e população |
+| 2 | Em andamento: personalidade, passado, família, memória e reflexão prontos; primeira rodada com LLM real feita; falta validar a fidelidade na bancada |
+| 3 | Em andamento: economia, mercados, roubo, doação, regras votadas, muros e portões prontos; faltam leis com consequência e parte dos atos sombrios |
+| 4 | Não começada (banco da vida) |
+| 5 | Em andamento: Studio com Observatório, fichas, histórico, replay e modo ao vivo; falta mostrar execuções com LLM |
+| 6 a 9 | Não começadas |
+
 A sequência é uma proposta inicial. O laboratório de treinamento pode ser desenvolvido em paralelo como módulo independente; não é necessário treinar um modelo de linguagem do zero.
 
 ## 8. Testes e critérios de qualidade

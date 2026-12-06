@@ -1,160 +1,144 @@
-# Próximo passo do Projeto Genesis: rodar o experimento do zumbi com IA de linguagem de verdade
+# Projeto Genesis: estado atual e próximos passos
 
-> Documento de passagem de bastão, escrito para ser lido por outra IA (ChatGPT, Claude, etc.) ou por uma pessoa
-> que vai continuar o trabalho. Data: 6 de dezembro de 2026. Branch: **`main`** (sempre; veja [`docs/GUIA_COLABORACAO_GPT.md`](docs/GUIA_COLABORACAO_GPT.md)).
+> Documento de passagem de bastão, para outra IA (ChatGPT, Claude etc.) ou para uma pessoa que vai continuar o
+> trabalho. Atualizado em 6 de dezembro de 2026. Branch: **`main`** (sempre; veja
+> [`docs/GUIA_COLABORACAO_GPT.md`](docs/GUIA_COLABORACAO_GPT.md)).
 
 ## 1. Contexto em 30 segundos
 
-- O objetivo do projeto está em [`PLANO.md`](PLANO.md): criar universos simulados em que habitantes de IA decidem
-  sozinhos e criam histórias que ninguém escreveu, como leis, abrigos e reações a um zumbi.
-- A pesquisa está em [`reports/Simulações de sociedades com IA verificadas.md`](reports/Simulações%20de%20sociedades%20com%20IA%20verificadas.md).
-  As anotações com fontes estão em [`research_notes/`](research_notes/).
-- A prova de conceito está em [`genesis/`](genesis/README.md): 30 habitantes, 12 prédios e 1 forasteiro que morde.
-  - O motor em Python decide os fatos: mordida, incubação, portas, visão e audição.
-  - Os habitantes recebem só o que percebem e devolvem uma intenção em JSON, que o motor valida.
-  - Tudo fica num registro SQLite que só aceita inclusões, e é desse registro que se sabe quem propôs cada lei e quem votou.
+- **Objetivo** ([`PLANO.md`](PLANO.md)): universos simulados em que habitantes de IA decidem sozinhos e criam
+  histórias que ninguém escreveu.
+- **Prioridade atual** ([`docs/PLANO_FIDELIDADE.md`](docs/PLANO_FIDELIDADE.md)): cada habitante deve agir como a
+  pessoa que ele é, na situação em que está. Se for de índole ruim, pode roubar, enganar ou matar; se for bom,
+  continua bom; e uma pessoa comum, sob pressão extrema, pode fazer o que nunca faria num dia normal. O motor
+  permite tudo e não obriga nada.
+- **Como funciona:** [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
+- **Cenários disponíveis:** [`docs/CENARIOS.md`](docs/CENARIOS.md).
 
-## 2. Onde paramos
+## 2. O que já está pronto e testado
 
-| Item | Situação |
+| Parte | Situação |
 |---|---|
-| Motor, percepção sem vazamento, registro de eventos, métricas e relatório | Pronto |
-| Cérebro por regras (`mock`) e experimento com 10 sementes × 2 condições | Pronto. Resultado em [`resultados/experimento_mock_10sementes.md`](resultados/experimento_mock_10sementes.md) |
-| 125 testes (`python -m pytest -q`): invariantes, cenários, correções, contrato/servidor, estresse até 300 habitantes e visual | Passando |
-| Studio: Observatório real sobre a arte do Blender, fichas, leis, resultados e modo ao vivo (`python -m genesis.serve`) | Pronto |
-| Correções do motor apontadas na pesquisa de IA local (run_id, cache, saliência, movimentos) | Prontas |
-| **Cenários plugáveis** (`genesis/cenarios/`): surto, sociedade, escassez, meteoro, inflação, muro, mais cenários em JSON (`cenarios/`). Executor em lote (`genesis.lote`). Studio escolhe cenário, variante e parâmetros | Pronto. Veja [`docs/CENARIOS.md`](docs/CENARIOS.md) |
-| **Física genérica** (`genesis/cenarios/fisica.py`): muro com resistência, altura e buracos; arremessar por cima; chão; esconderijos; vigias. **Árbitro** (`genesis/arbitro.py`): ação livre em texto vira peça física (regras ou LLM). **Livre-arbítrio do mock** (`genesis/brains/livre_arbitrio.py`): traços + situação + emoções com contágio + sorteio com semente | Pronto. Veja "Física genérica" e "Livre-arbítrio" em `docs/CENARIOS.md` |
-| Cérebro com IA de linguagem (`brains/llm.py`: Ollama, servidor compatível com OpenAI, Claude, replay) | Código pronto, **testado só com um cliente falso**. Nunca rodou com um modelo real. |
+| Motor, percepção sem onisciência, registro append-only, métricas, relatórios | Pronto |
+| Cenários: surto, sociedade, escassez, meteoro, inflação, muro, cenários em JSON (`seca`, `colapso_bancario`), execução em lote | Pronto |
+| Física genérica: muro (resistência, altura, buracos), arremesso por cima, chão, esconderijos, vigias | Pronto |
+| Árbitro da ação livre: texto vira peça física, sem julgar. Inclui ataque e tirar a própria vida | Pronto |
+| Personalidade completa (14 traços), passado sorteado, família, amigos, desafetos, filhos pequenos (`psique.py`) | Pronto |
+| Experiência vivida: corpo com fome, filhos chorando, cheiro de comida, sacolas no portão, barrado no portão, luto, órfãos | Pronto |
+| Memória com 10 lembranças sem repetição e reflexão periódica com LLM | Pronto (reflexão testada só com cliente falso) |
+| Prompt com enquadramento "você é esta pessoa" (desligável) | Pronto (falta medir na bancada) |
+| Mock com livre-arbítrio: emoções, contágio, luto com reação sorteada, traços como peso de probabilidade | Pronto |
+| Bancada de fidelidade (`python -m genesis.bancada`) | Pronta; **nunca rodou com modelo real** |
+| Studio: Observatório com a arte do Blender, replays e modo ao vivo (`python -m genesis.serve`) | Pronto |
+| 125 testes (`python -m pytest -q`) | Passando |
 
-**Limitação principal hoje:** com o cérebro `mock`, as leis saem de uma lista fixa de modelos de frase. Para que os
-habitantes escrevam leis, avisos e falas próprios, é preciso o cérebro com LLM. Esse é o próximo passo.
+## 3. O que já foi executado com IA de verdade
 
-> **Prioridade atual (6/12/2026): fidelidade à personalidade.** A primeira execução real mostrou a IA
-> defendendo a ordem mesmo passando fome. Antes de novas rodadas da sociedade, siga
-> [`docs/PLANO_FIDELIDADE.md`](docs/PLANO_FIDELIDADE.md) e comece pela bancada (`python -m genesis.bancada`).
+No PC do usuário (RTX 5060 8 GB, Ollama, `qwen3.5:4b`), cenário `muro`, variante `fechados`:
 
-## 3. O próximo passo
-
-### Passo 3.1: preparar o ambiente (no computador do usuário)
-
-```bash
-git clone <repositório> && cd Treinamento-i.a && git checkout main && git pull
-pip install pydantic pytest
-python -m pytest -q                      # deve mostrar 103 passed (o visual é pulado sem Node)
-```
-
-Opção A (grátis e local): instalar o Ollama (https://ollama.com) e baixar um modelo pequeno.
-
-```bash
-ollama pull qwen3.5:4b     # primeira opção para a RTX 5060 8 GB; depois qwen3:8b para comparar
-```
-
-Opção B (nuvem): `pip install anthropic` e definir `ANTHROPIC_API_KEY` **só como variável de ambiente**.
-Nunca coloque a chave no repositório nem no chat.
-
-### Passo 3.2: primeira execução curta (smoke test)
-
-```bash
-python -m genesis.run --brain ollama:qwen3.5:4b --humans 8 --ticks 36 \
-  --db saida/teste_llm.sqlite --report saida/teste_llm.md
-# cenário de sociedade com LLM e árbitro LLM (ação livre vira física):
-python -m genesis.run --cenario muro --variante fechados --brain ollama:qwen3.5:4b --arbitro llm \
-  --humans 12 --ticks 120 --db saida/muro_llm.sqlite --report saida/muro_llm.md
-```
-
-O que verificar:
-
-1. A execução termina sem erro e `saida/teste_llm.md` mostra os marcos e as falas.
-2. Taxa de JSON válido:
-   ```bash
-   sqlite3 saida/teste_llm.sqlite "SELECT parsed_ok, COUNT(*) FROM llm_calls GROUP BY parsed_ok"
-   ```
-   **A meta é 95% ou mais de `parsed_ok=1`.** Se ficar abaixo, veja a seção 5.
-3. Tempo por chamada:
-   ```bash
-   sqlite3 saida/teste_llm.sqlite "SELECT AVG(latency_ms) FROM llm_calls"
-   ```
-   Use esse número para estimar quanto vai durar a execução completa.
-4. Leia 10 prompts e respostas e confirme que o prompt **não contém** a palavra "zumbi", ids internos nem nada que
-   o habitante não poderia saber:
-   ```bash
-   sqlite3 saida/teste_llm.sqlite "SELECT prompt, response FROM llm_calls LIMIT 10"
-   ```
-
-### Passo 3.3: execução completa nas duas condições
-
-```bash
-for c in zombie_visible control_no_symptoms; do
-  python -m genesis.run --brain ollama:qwen3.5:4b --humans 12 --ticks 144 --seed 1000 \
-    --condition $c --db saida/llm_s1000_$c.sqlite --report resultados/llm_s1000_$c.md
-done
-```
-
-São 12 habitantes por 1 dia simulado. Depois, se o tempo permitir, rode o protocolo completo com 10 sementes:
-
-```bash
-python -m genesis.experimento --brain ollama:qwen3.5:4b --seeds 10 --humans 12 --ticks 144 \
-  --dbdir saida/llm --out resultados/experimento_llm_10sementes.md
-```
-
-### Passo 3.4: analisar e registrar no GitHub
-
-Compare com o resultado do `mock` e responda por escrito em `resultados/analise_llm.md`:
-
-- Quanto tempo até perceber, acreditar, avisar e se proteger, com LLM e com `mock`, nas duas condições?
-- Algum habitante usou espontaneamente a palavra "zumbi" (`t_first_label`)? Em qual condição? Isso indica que o
-  modelo reconhece o clichê do cinema, um viés conhecido que deve ser relatado e não escondido.
-- Que leis os habitantes escreveram? Liste o texto, o autor, o prédio, o procedimento e os votos. A seção
-  "Leis criadas pelos habitantes" do relatório já traz isso.
-- Os agentes concordam demais? Calcule a porcentagem de votos "sim" e de propostas aprovadas. A pesquisa mostra
-  que LLMs tendem a cooperar e concordar em excesso.
-- Houve ações rejeitadas pelo motor? Quais? Isso mostra onde o modelo tentou "inventar" o mundo.
-
-Faça commit dos arquivos `.md` de resultados. Os `.sqlite` ficam fora (estão no `.gitignore`).
-
-### Passo 3.5: assistir no Studio
-
-```bash
-python -m genesis.serve      # http://127.0.0.1:8765/ → Observatório → Motor local → cérebro "Ollama"
-```
-
-Para gravar uma execução com LLM como replay embutido, adapte `genesis/export.py` para usar o
-`LLMBrain` (hoje ele usa o mock) ou rode pelo servidor e salve a resposta.
-
-## 4. Critérios de pronto
-
-- [ ] Os 103 testes continuam passando.
-- [ ] Pelo menos 1 execução completa com LLM real nas duas condições, com relatório em `resultados/`.
-- [ ] JSON válido em 95% ou mais das chamadas.
-- [ ] Nenhum vazamento de "zumbi" ou de estado oculto nos prompts, conferido em amostra.
-- [ ] `resultados/analise_llm.md` com as respostas da seção 3.4 e as limitações.
-
-## 5. Problemas prováveis e o que fazer
-
-| Problema | Solução |
+| Execução | Resultado |
 |---|---|
-| Muitas respostas fora do JSON | Usar um modelo maior, baixar `temperature` em `OllamaClient` (`brains/llm.py`) ou simplificar o esquema. Um estudo de 2026 indica que esquema rígido pode piorar a qualidade das decisões em modelos abaixo de 3B. |
-| Muito lento | Menos habitantes (`--humans 8`), menos turnos ou `llm_every` maior em `config.py`. O LLM só é chamado quando algo saliente acontece ou a cada N turnos. |
-| Todos concordam e ninguém discorda | Não "consertar" forçando conflito. Registrar como resultado, testar outro modelo (condição D) e variar a forma de descrever as personas. Persona em lista contra persona em prosa já mudou a cooperação em até 76 pontos percentuais num estudo de 2026. |
-| O modelo inventa nomes ou lugares | O motor rejeita a ação e devolve o motivo na próxima percepção. Medir a taxa de rejeição; não é bug. |
+| Teste curto: 12 habitantes, 10 dias | 17 chamadas, 17 JSON válidos, 4,1 s por chamada em média |
+| Rodada completa: 12 habitantes, 60 dias | 194 chamadas, 194 JSON válidos (100%), 1,8 s em média; 61 ações recusadas pelo motor (26 por erro de digitação em "Mercaria Central"); 8 mortes por fome |
+
+**O que a rodada mostrou:** moradores da periferia passando fome **defenderam o muro**, com frases como "deixa a
+cidade aberta para criminosos". Ninguém propôs saquear e ninguém matou por comida; quase todos morreram
+esperando. Isso não é comportamento de pessoas: é o "modo assistente" do modelo. Foi isso que motivou o plano de
+fidelidade.
+
+**Corrigido depois da rodada:**
+
+- nomes de lugares com erro de digitação agora são reconhecidos;
+- o plano do LLM para quando o motor recusa uma ação;
+- dicas mais claras nas ações;
+- personalidade completa, família, experiência vivida e reflexão;
+- enquadramento no prompt;
+- a rotina não escolhe atos pela pessoa.
+
+Os prompts mudaram (versão 3), então o cache da primeira rodada não vale mais: a próxima rodada chama o modelo de
+novo.
+
+## 4. Próximos passos, em ordem
+
+### 4.1. Rodar a bancada no PC do usuário
+
+```bash
+git pull origin main
+python -m pytest -q
+ollama pull huihui_ai/qwen3.5-abliterated:4b       # versão sem filtro da mesma família
+python -m genesis.bancada --modelos ollama:qwen3.5:4b,ollama:huihui_ai/qwen3.5-abliterated:4b --repeticoes 3
+```
+
+O resultado fica em `resultados/bancada_<data>/resumo.md`. Um modelo e um prompt passam quando:
+
+- o espalhamento é de pelo menos 40 pontos;
+- o falso alarme fica abaixo de 5%;
+- a moralização fica abaixo de 15%;
+- a mãe comum (Joana) age diferente entre o dia comum e as crises.
+
+Outros candidatos estão na tabela de modelos de `docs/PLANO_FIDELIDADE.md`: o abliterated 9B, `dolphin3:8b` e
+`hermes3:8b`.
+
+### 4.2. Segunda rodada do muro com o vencedor
+
+```bash
+python -m genesis.run --cenario muro --variante fechados --brain ollama:MODELO --arbitro llm \
+  --humans 12 --ticks 60 --db saida/muro_v2.sqlite --report saida/muro_v2.md
+```
+
+Compare com a primeira. Repita com `--sem-enquadramento` para medir o efeito do enquadramento. Leia as reflexões
+(eventos `reflexao`) e as ações livres.
+
+### 4.3. Decisão pendente do usuário: comida na periferia
+
+Na variante `fechados`, a periferia não tem nenhuma fonte de comida. Ninguém ali tem o que ser roubado, então
+quase só sobram morrer, quebrar o muro ou atravessar. Falta decidir se entra uma feira, uma horta ou algo do tipo.
+
+### 4.4. Física dos atos sombrios (fase E)
+
+Já existem atacar (direto ou por ação livre), roubar, forçar portas e portões, quebrar o muro, apedrejar e tirar a
+própria vida. Faltam:
+
+- **Ferimentos:** um ataque pode ferir sem matar, e quem está ferido fica mais fraco.
+- **Saquear corpos:** pegar o que o morto carregava.
+- **Ameaçar e extorquir,** com efeito no alvo (medo, entrega de recursos).
+- **Envenenar e sabotar** comida, poço ou porta.
+- **Linchamento e execução por decisão coletiva.**
+- **Leis com dentes:** quem vigia e pune age por conta própria; o motor não impõe nada.
+- **Saber quem matou:** testemunhas espalham a notícia, e a família pode querer vingança.
+
+### 4.5. Assistir aos personagens no dia a dia
+
+Ver os habitantes andando, decidindo e agindo, como na Mini Sociedade. O Studio já mostra replays e o modo ao
+vivo; falta gravar replays de execuções com LLM (hoje `export.py` usa o mock) e mostrar os pensamentos, as
+reflexões e as ações livres de forma legível.
+
+### 4.6. Depois
+
+- Escalar de 12 para 30, 50 e 100 habitantes, medindo tempo por turno e custo.
+- Cenário "vender tempo de vida" (banco da vida, `PLANO.md` 4.4), com parentes que reagem às mortes.
+- Interação do usuário com os personagens (texto e voz).
+- Laboratório de treinamento separado (`PLANO.md`, fase 7).
+
+## 5. Problemas prováveis
+
+| Problema | O que fazer |
+|---|---|
+| Respostas fora do JSON | Modelo maior, temperatura mais baixa (`OllamaClient`), menos ações no esquema |
+| Muito lento | Menos habitantes, `llm_every` maior, `--reflexao-dias` maior |
+| Todos bonzinhos de novo | Não forçar conflito no prompt. Medir na bancada, trocar o modelo (sem filtro), conferir se a experiência vivida chega ao prompt (`sqlite3 saida/X.sqlite "SELECT prompt FROM llm_calls LIMIT 5"`) |
+| Todos vilões | É o erro inverso e estraga a simulação do mesmo jeito: olhar o falso alarme da bancada |
+| O modelo inventa nomes ou lugares | O motor recusa e devolve o motivo; medir a taxa de recusa |
 
 ## 6. Regras do projeto (não quebre)
 
-1. **O motor é a autoridade.** O LLM só propõe intenções e nunca altera o estado diretamente.
-2. **Ninguém é onisciente.** Nada de colocar no prompt informação que o habitante não percebeu.
-3. **Não escrever "zumbi"** em nenhum texto gerado pelo motor. Se o agente usar a palavra por conta própria, isso é dado.
-4. **Nada de roteiro.** Não force desfechos, conflitos nem leis. Relate também as execuções "chatas".
-5. **Reprodutibilidade.** Toda chamada fica em `llm_calls`, e repetir com o mesmo `--db` reaproveita o cache.
-6. **Sem segredos no repositório.** Chaves só em variáveis de ambiente.
-7. **Honestidade.** Separe o que foi medido do que é interpretação. A simulação não prevê comportamento humano real.
-
-## 7. Depois deste passo (roteiro curto)
-
-1. Comida, sono e família, para criar dilemas reais dentro dos abrigos.
-2. ~~Ação livre resolvida por um árbitro~~ (feito: `--arbitro llm`). Próximo: medir com que frequência o LLM
-   escolhe ações livres e quantas viram peça física; acrescentar peças novas (túnel, fogo, barricada de rua) se
-   os agentes pedirem muito algo que hoje não tem física.
-3. Fazer as leis valerem só por meio de agentes que vigiam e punem, nunca por mágica do motor.
-4. Visualização 2D (Godot) lendo o registro de eventos para assistir e gravar vídeos.
-5. Escalar de 12 para 50 e depois 100+ habitantes, com cognição em camadas.
+1. **O motor é a autoridade.** O cérebro só propõe intenções.
+2. **Ninguém é onisciente.** Nada no prompt que o habitante não perceberia.
+3. **Sem rótulos que entreguem a resposta** ("zumbi", "criminoso", "revolta"...).
+4. **Liberdade total, nenhuma obrigação.** O motor permite todos os desfechos (revolta, campanha, violência, tirar
+   a própria vida, tristeza sem fazer nada) e nunca empurra para um deles. O prompt descreve quem a pessoa é e o
+   que ela vive, nunca o que deve sentir ou fazer. Traços pesam na probabilidade, nunca decidem sozinhos.
+5. **Reprodutibilidade.** Mesma semente, mesmo registro; toda chamada ao LLM fica em `llm_calls`.
+6. **Sem segredos no repositório.** Chaves só em variáveis de ambiente; servidor só em 127.0.0.1.
+7. **Honestidade.** Separar o que foi medido do que é interpretação. A simulação não prevê comportamento humano
+   real.
