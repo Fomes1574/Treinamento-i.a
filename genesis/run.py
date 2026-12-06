@@ -91,6 +91,7 @@ def main(argv=None) -> None:
     ap.add_argument("--ticks", type=int, default=None, help="turnos (padrão: duração do cenário)")
     ap.add_argument("--db", default=None, help="arquivo SQLite do registro (padrão: memória)")
     ap.add_argument("--report", default=None, help="salvar o relatório em Markdown")
+    ap.add_argument("--quieto", action="store_true", help="não mostrar progresso")
     ap.add_argument("--json", action="store_true", help="imprimir o resumo em JSON em vez do relatório")
     args = ap.parse_args(argv)
     if args.listar:
@@ -100,7 +101,22 @@ def main(argv=None) -> None:
         sim = build(args)
     except ValueError as e:
         raise SystemExit(str(e))
-    sim.run()
+    if args.brain == "mock" or args.quieto:
+        sim.run()
+    else:                                   # LLM: mostra progresso (cada turno pode levar segundos)
+        import sys
+        import time
+        t0, total = time.time(), sim.cfg.ticks
+
+        def progresso(s):
+            st = getattr(s.brain, "stats", {})
+            el = time.time() - t0
+            eta = el / max(1, s.tick) * (total - s.tick)
+            print(f"\rturno {s.tick}/{total} · respostas do modelo {st.get('llm', '?')} · falhas "
+                  f"{st.get('falha_transporte', 0) + st.get('falha_parse', 0)} · {el / 60:.1f} min · "
+                  f"faltam ~{eta / 60:.0f} min   ", end="", file=sys.stderr, flush=True)
+        sim.run(ao_turno=progresso)
+        print(file=sys.stderr)
     if args.json:
         from .metrics import summarize
         print(json.dumps(summarize(sim.log), ensure_ascii=False, indent=2, default=str))

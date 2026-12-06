@@ -568,9 +568,11 @@ class Simulation:
         self.log.commit()
         self.tick += 1
 
-    def run(self, ticks: int | None = None, stop_when_empty: bool = True) -> None:
+    def run(self, ticks: int | None = None, stop_when_empty: bool = True, ao_turno=None) -> None:
         for _ in range(ticks if ticks is not None else self.cfg.ticks):
             self.step()
+            if ao_turno is not None:
+                ao_turno(self)
             if (stop_when_empty and not self.acting_humans()) or self.cenario.deve_parar():
                 break
         fim = self.census()
