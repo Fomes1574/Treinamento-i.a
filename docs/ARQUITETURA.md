@@ -178,13 +178,20 @@ Um cenário é uma subclasse de `Cenario` (`genesis/cenarios/base.py`) ou um arq
 - `arremessar` comida, dinheiro ou pedra por cima;
 - `pegar` do chão, `esconder` e `vigiar`, com impedimento.
 
-**Árbitro** (`arbitro.py`): a `acao_livre` aceita qualquer texto, e quem estiver perto vê.
+**Árbitro** (`arbitro.py`): recebe a descrição do habitante e propõe uma ação física do catálogo.
 
-- O árbitro só classifica o texto em uma peça física, sem julgar: danificar, reforçar, consertar, arremessar,
-  pegar, esconder, vigiar, dar, roubar, projeto, atacar ou tirar a própria vida. Se não for nenhuma, vale como ato
-  social (discurso, protesto, oração).
-- Um ataque por ação livre atinge quem a pessoa viu e nomeou, ao alcance.
-- Nos cenários de sociedade, uma morte violenta gera luto e órfãos.
+- Os árbitros por regras e por LLM compartilham a triagem de citações, negações, perguntas e marcas explícitas
+  de hipótese ou ironia. O texto sem peça executável fica registrado como expressão observável. A interpretação
+  por regras depende de marcas textuais. A versão do prompt e cache do árbitro LLM é 2.
+- Doar e atacar por ação livre exigem um alvo identificável. A resolução usa a referência explícita ou uma única
+  pessoa mencionada entre as referências visíveis. A física do motor verifica alcance e demais condições.
+- O evento `tentativa_acao_livre` registra a operação proposta antes da resolução. O evento `livre_<ação>`
+  registra o resultado autoritativo e aponta para a tentativa em `tentativa_seq`. O evento `acao_livre` liga
+  os dois com `tentativa_seq` e `efeito_seq`. O campo `aceita` do evento de resolução indica se a ação
+  física passou pelas precondições. `ok` indica se o efeito foi obtido, inclusive quando um ato aceito falha
+  no sorteio, como uma tentativa de roubo frustrada.
+- Testemunhas de uma tentativa física recebem as observações produzidas pelo motor, conforme alcance e
+  consequências. Os dois eventos internos usam o estado `engine` e o Studio continua lendo o contrato v2.
 
 ## 8. Reprodutibilidade
 
@@ -215,7 +222,7 @@ Mede, sem rodar a sociedade inteira, se um modelo e um prompt fazem cada persona
 Métricas: espalhamento entre sombrias e boas, falso alarme no dia comum, moralização e a mudança da mãe comum entre
 o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md).
 
-## 11. Testes (`python -m pytest -q`: 132)
+## 11. Testes (`python -m pytest -q`: 153)
 
 | Arquivo | Testes | O que garante |
 |---|---|---|
@@ -223,7 +230,7 @@ o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md
 | `test_psique.py` | 18 | Traços realistas; passado não é destino; retrato sem prescrição; família coerente; filhos; luto; órfãos; reflexão; liberdade (ataque, fim da própria vida, escolha da partilha, rotina não escolhe atos pelo LLM) |
 | `test_contrato_servidor.py` | 18 | Contrato do Studio e servidor local |
 | `test_invariantes.py` | 16 | Leis do surto: mortos não agem, registro append-only, determinismo, sem vazamento |
-| `test_fisica.py` | 12 | Muro, arremesso, chão, esconderijos, vigias, árbitro, livre-arbítrio, correções da primeira rodada com LLM |
+| `test_fisica.py` | 33 | Física, livre-arbítrio, triagem de ações livres, alvos e registro de tentativa e efeito |
 | `test_correcoes.py` | 16 | run_id único, falhas de transporte e de resposta, pausa e recuperação da LLM, alvo ambíguo, quórum, snapshots, cenário inválido |
 | `test_estresse.py` | 8 | Até 300 habitantes |
 | `test_bancada.py` | 3 | Métricas da bancada; retratos sem prever ação |

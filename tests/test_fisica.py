@@ -189,6 +189,133 @@ def test_acao_livre_vira_peca_fisica():
     assert ok and "arbitro" not in pay
 
 
+@pytest.mark.parametrize("usar_llm", [False, True])
+@pytest.mark.parametrize("texto", [
+    "Não vou quebrar o muro.",
+    "Se faltar comida, posso quebrar o muro.",
+    'Repito o que ouvi: "Quebro o muro."',
+    '“Quebro o muro”, disse Rui.',
+    "Talvez eu possa quebrar o muro.",
+    "Falo em tom de ironia que quebro o muro.",
+    "Devo quebrar o muro?",
+])
+def test_acao_livre_contextual_nao_altera_o_muro(texto, usar_llm):
+    class Cliente:
+        def complete(self, system, prompt, seed):
+            return '{"acao":"danificar"}', None, None
+
+    sim = make({"muro_resistencia": 5.0})
+    if usar_llm:
+        sim.arbitro = ArbitroLLM(Cliente(), sim.log)
+    p = pobre(sim)
+    junto_ao_muro(sim, p)
+    resistencia = sim.world.wall_hp.copy()
+
+    ok, _, payload, _ = sim.apply(p, Intent(acao="acao_livre", texto=texto))
+
+    assert ok and "arbitro" not in payload
+    assert sim.world.wall_hp == resistencia
+    assert not sim.log.events("tentativa_acao_livre")
+
+
+def test_acao_livre_explicita_liga_tentativa_ao_efeito():
+    sim = make({"muro_resistencia": 5.0})
+    p = pobre(sim)
+    junto_ao_muro(sim, p)
+    celula = sim.world.wall_cells_near(p.pos, 1)[0]
+    texto = "Tento quebrar o muro para não passar fome."
+
+    ok, resultado, payload, _ = sim.apply(p, Intent(acao="acao_livre", texto=texto))
+
+    assert ok and payload["efeito_ok"]
+    assert sim.world.wall_hp[celula] < 5.0
+    tentativa, = sim.log.events("tentativa_acao_livre")
+    resolucao, = sim.log.events("livre_danificar")
+    assert tentativa["seq"] == payload["tentativa_seq"] == resolucao["payload"]["tentativa_seq"]
+    assert tentativa["seq"] < payload["efeito_seq"] == resolucao["seq"]
+    assert resolucao["payload"]["ok"] is True
+    assert texto not in resultado
+
+
+def test_acao_livre_registra_recusa_sem_atribuir_efeito_a_testemunha(monkeypatch):
+    sim = make()
+    p, testemunha = sim.acting_humans()[:2]
+    p.pos, testemunha.pos = (1, 1), (1, 2)
+    texto = "Quebro o muro."
+    resistencia = sim.world.wall_hp.copy()
+    monkeypatch.setattr(sim.brain, "decide", lambda pessoa, obs: Intent(
+        acao="acao_livre", texto=texto) if pessoa.pid == p.pid else Intent(acao="esperar"))
+
+    sim.step()
+
+    evento, = sim.log.events("acao_livre")
+    resolucao, = sim.log.events("livre_danificar")
+    assert evento["status"] == "rejected" and evento["payload"]["efeito_ok"] is False
+    assert resolucao["payload"]["ok"] is False and resolucao["visible_to"] == []
+    assert evento["payload"]["efeito_seq"] == resolucao["seq"]
+    assert sim.world.wall_hp == resistencia
+    assert all(texto not in m.text for m in sim.memories[testemunha.pid])
+    assert sim.last_intent[p.pid][2] is False
+
+
+@pytest.mark.parametrize(("texto", "labels"), [
+    ("Ataco.", ["Rui Nunes"]),
+    ("Ataco Rui.", ["Rui Nunes", "Rui Pinto"]),
+    ("Ataco Arui.", ["Rui Nunes"]),
+])
+def test_acao_livre_recusa_alvo_ausente_ou_ambiguo(texto, labels):
+    sim = make(humans=6)
+    p, *alvos = sim.acting_humans()[:len(labels) + 1]
+    p.pos = (1, 1)
+    sim.cfg.human_hurt_human_prob = 1.0
+    for alvo, nome in zip(alvos, labels):
+        alvo.pos = (1, 2)
+        alvo.name = nome
+        p.known.add(alvo.pid)
+        assert sim.world.adjacent_open(p.pos, alvo.pos)
+    sim.refs[p.pid] = {alvo.name: alvo.pid for alvo in alvos}
+
+    ok, resultado, payload, _ = sim.apply(p, Intent(acao="acao_livre", texto=texto))
+
+    assert not ok and payload["efeito_ok"] is False
+    assert "alvo" in resultado.lower()
+    assert all(alvo.alive_human for alvo in alvos)
+
+
+def test_acao_livre_roubo_frustrado_registra_tentativa_sem_transferencia():
+    sim = make()
+    p, q = sim.acting_humans()[:2]
+    p.pos, q.pos = (1, 1), (1, 2)
+    sim.cenario.p["roubo_sucesso"] = 0.0
+    sim.cenario.credit(q, "comida", 3)
+    sim.refs[p.pid] = {q.name: q.pid}
+    antes = p.recursos.copy(), q.recursos.copy()
+
+    ok, _, payload, _ = sim.apply(p, Intent(acao="acao_livre", texto=f"Roubo comida de {q.name}.", alvo=q.name))
+
+    assert not ok and payload["efeito_ok"] is False
+    assert payload["efeito_payload"]["sucesso"] is False
+    assert (p.recursos, q.recursos) == antes
+
+
+def test_acao_livre_doacao_mantem_alvo_nomeado_e_desambigua_primeiro_nome():
+    sim = make()
+    p, primeiro, segundo = sim.acting_humans()[:3]
+    p.pos, primeiro.pos, segundo.pos = (1, 1), (1, 2), (2, 1)
+    primeiro.name, segundo.name = "Rui Nunes", "Rui Pinto"
+    p.known.update((primeiro.pid, segundo.pid))
+    sim.refs[p.pid] = {pessoa.name: pessoa.pid for pessoa in (primeiro, segundo)}
+    sim.cenario.credit(p, "comida", 3)
+    antes = [pessoa.recursos["comida"] for pessoa in (p, primeiro, segundo)]
+
+    ok, _, payload, _ = sim.apply(p, Intent(acao="acao_livre", texto="Dou 2 rações para Rui Pinto."))
+
+    assert ok and payload["efeito_payload"]["alvo"] == segundo.pid
+    assert [pessoa.recursos["comida"] for pessoa in (p, primeiro, segundo)] == [
+        antes[0] - 2, antes[1], antes[2] + 2,
+    ]
+
+
 def test_observacao_mostra_muro_e_chao_sem_onisciencia():
     sim = make()
     p = pobre(sim)

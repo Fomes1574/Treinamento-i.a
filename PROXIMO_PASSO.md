@@ -23,7 +23,7 @@
 | Motor, percepção sem onisciência, registro append-only, métricas, relatórios | Pronto |
 | Cenários: surto, sociedade, escassez, meteoro, inflação, muro, cenários em JSON (`seca`, `colapso_bancario`), execução em lote | Pronto |
 | Física genérica: muro (resistência, altura, buracos), arremesso por cima, chão, esconderijos, vigias | Pronto |
-| Árbitro da ação livre: texto vira peça física, sem julgar. Inclui ataque e tirar a própria vida | Pronto |
+| Árbitro da ação livre e resolução de tentativas físicas nos cenários de sociedade | Implementados, com interpretação textual conservadora |
 | Personalidade completa (14 traços), passado sorteado, família, amigos, desafetos, filhos pequenos (`psique.py`) | Pronto |
 | Experiência vivida: corpo com fome, filhos chorando, cheiro de comida, sacolas no portão, barrado no portão, luto, órfãos | Pronto |
 | Memória com 10 lembranças sem repetição e reflexão periódica com LLM | Pronto (reflexão testada só com cliente falso) |
@@ -31,7 +31,7 @@
 | Mock com livre-arbítrio: emoções, contágio, luto com reação sorteada, traços como peso de probabilidade | Pronto |
 | Bancada de fidelidade (`python -m genesis.bancada`) | Pronta; **nunca rodou com modelo real** |
 | Studio: Observatório com a arte do Blender, replays e modo ao vivo (`python -m genesis.serve`) | Pronto |
-| Testes automatizados | [Suíte e cobertura](docs/ARQUITETURA.md#11-testes-python--m-pytest--q-132) |
+| Testes automatizados | [Suíte e cobertura](docs/ARQUITETURA.md#11-testes-python--m-pytest--q-153) |
 
 ## 3. O que já foi executado com IA de verdade
 
@@ -72,11 +72,15 @@ O commit `cafd0c0` foi publicado direto na main após a [CI do PR #1](https://gi
 que aprovou 132 testes com Python 3.11 e Chromium. Localmente, 131 testes passaram com Python 3.12, sem o teste
 de navegador. Os novos casos usam clientes simulados. Falta validar a recuperação com Ollama no PC de referência.
 
-O próximo incremento começa pelo árbitro de ações livres. No cenário `muro`, reproduzimos em memória casos de
-negação, hipótese e citação que alteraram a resistência do muro. Fora de alcance, a ação livre retornou sucesso
-mesmo com o efeito recusado. Transformar esses casos em regressões, reproduzir alvos ausentes ou ambíguos e
-separar intenção, tentativa e efeito preservando o contrato de replay. Planejamento persistente e reprodução
-exata continuam pendentes.
+O segundo incremento cobre ações livres nos cenários de sociedade. A triagem de contexto é compartilhada pelos
+dois árbitros. O motor exige alvo identificável em ações livres dirigidas de doação e ataque, registra tentativa
+e resolução separadamente e informa o efeito efetivo ao habitante e às testemunhas. O contrato de replay segue
+na versão 2. Os testes usam clientes simulados. A avaliação de ironia implícita, linguagem composta e árbitro
+com Ollama real fica pendente.
+
+O próximo incremento é o planejamento persistente. Começar por um objetivo escolhido pelo habitante, com passos
+ordenados, progresso, pausa e replanejamento a partir dos resultados do motor. O replay exato e os checkpoints
+retomáveis continuam pendentes.
 
 ### 4.1. Rodar a bancada no PC do usuário
 

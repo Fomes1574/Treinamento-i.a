@@ -6,8 +6,7 @@ Sistemas genéricos que qualquer universo de sociedade usa:
   - necessidades: cada pessoa come sozinha o que tem; sem comida a saúde cai e a pessoa pode morrer;
   - notícias: anúncios programados e relatórios anuais com números VERDADEIROS do mundo;
   - projetos coletivos: qualquer um começa um projeto com o nome que quiser e outros ajudam;
-  - ação livre: o habitante descreve qualquer coisa que queira fazer; o mundo registra e quem está
-    perto vê. Não há efeito físico inventado: só o que as regras do cenário reconhecem;
+  - ação livre: expressões são observáveis; as tentativas físicas passam pela resolução do motor;
   - eventos programados: mudar um parâmetro num turno (ex.: inflação dispara no ano 3).
 
 Os cenários derivados mudam só regras físicas e o que é de conhecimento público:
@@ -17,8 +16,13 @@ Nenhum deles decide o que as pessoas fazem.
 from __future__ import annotations
 
 import math
+import re
 
+from pydantic import ValidationError
+
+from ..arbitro import texto_acionavel
 from ..entities import DEAD, DESTROYED, HUMAN, INCUBATING, JOBS, Person
+from ..intent import Intent
 from ..perception import Heard
 from .base import ACOES_NUCLEO, Cenario
 from .fisica import ACOES_FISICA, AJUDA_FISICA, PARAMS_FISICA, Fisica
@@ -749,6 +753,12 @@ class Sociedade(Fisica, Cenario):
         txt = it.texto.strip()[:300]
         self.contadores["acoes_livres"] += 1
         here = self._here(p)
+        payload = {"texto": txt, "predio": here.bid if here else None}
+        acoes = tuple(a for a in self.ACOES if a != "acao_livre") + ("tirar_a_propria_vida",)
+        peca = sim.arbitro.interpretar(txt, acoes, contexto="; ".join(self.arredores(p)))
+        if peca:
+            return self._tentativa_livre(p, it, peca, payload)
+
         seen = set(sim.witness(lambda o: f'{sim.label(o, p)}: "{txt}"', p.pos, exclude=(p.pid,)))
         if here is not None:
             for q in sim.occupants(here.bid):
@@ -756,55 +766,65 @@ class Sociedade(Fisica, Cenario):
                     sim.pending_witnessed.setdefault(q.pid, []).append(f'{sim.label(q, p)}: "{txt}"')
                     sim.remember(q.pid, "vi", f'{sim.label(q, p)}: "{txt}"', None, 5)
                     seen.add(q.pid)
-        payload = {"texto": txt, "predio": here.bid if here else None}
-        res = f"Você: {txt}"
-        arb = getattr(sim, "arbitro", None)
-        acoes_arb = tuple(a for a in self.ACOES if a != "acao_livre") + ("tirar_a_propria_vida",)
-        peca = arb.interpretar(txt, acoes_arb, contexto="; ".join(self.arredores(p))) if arb is not None else None
-        if peca and peca["acao"] == "tirar_a_propria_vida":
-            sim.log.emit(sim.tick, p.pid, "livre_tirar_a_propria_vida", {"texto": txt}, status="engine",
-                         visible_to=sorted(seen))
-            self.matar(p, "propria")
-            payload.update({"arbitro": peca["acao"], "efeito_ok": True})
-            return True, f"Você: {txt}", payload, sorted(seen)
-        if peca and peca["acao"] == "atacar":
-            alvo = self._alvo_no_texto(p, txt)
-            if alvo is None:
-                peca = None                               # ninguém ao alcance: fica como ato social
-            else:
-                peca["alvo"] = alvo
-        if peca:
-            upd = {"acao": peca["acao"], "texto": None}
-            for k in ("item", "quantidade", "alvo"):
-                if peca.get(k) is not None:
-                    upd[k] = peca[k]
-            if peca["acao"] == "projeto":
-                upd["texto"] = txt[:120]
-            try:
-                sub_it = it.model_copy(update=upd)
-                ok, efeito, pay, vis = self.aplicar(p, sub_it) or sim.apply(p, sub_it)
-            except Exception:
-                ok, efeito, pay, vis = False, "não deu em nada", {}, []
-            payload.update({"arbitro": peca["acao"], "efeito_ok": ok, "efeito": efeito,
-                            "efeito_payload": pay})
-            seen |= set(vis)
-            res = f"Você: {txt} → {efeito}"
-            sim.log.emit(sim.tick, p.pid, f"livre_{peca['acao']}", {"texto": txt, "ok": ok, **pay},
-                         status="engine", visible_to=sorted(seen))
-        return True, res, payload, sorted(seen)
+        return True, f"Você: {txt}", payload, sorted(seen)
+
+    def _tentativa_livre(self, p, it, peca, payload):
+        sim = self.sim
+        acao, texto = peca["acao"], payload["texto"]
+        alvo = it.alvo
+        if acao in ("atacar", "dar") and not alvo:
+            alvo = self._alvo_no_texto(p, texto_acionavel(texto))
+
+        tentativa = sim.log.emit(sim.tick, p.pid, "tentativa_acao_livre",
+                                 {"acao": acao, "alvo": alvo, "texto": texto}, status="engine")
+        aceita, efeito, detalhes, vistos = self._resolver_tentativa_livre(p, it, peca, alvo, texto)
+        efeito_ok = aceita and detalhes.get("sucesso") is not False and detalhes.get("resultado") != "errou"
+        vistos = sorted(set(vistos))
+        resolucao = sim.log.emit(
+            sim.tick, p.pid, f"livre_{acao}",
+            {**detalhes, "texto": texto, "tentativa_seq": tentativa,
+             "aceita": aceita, "ok": efeito_ok, "efeito": efeito},
+            status="engine", reason=None if efeito_ok else efeito, visible_to=vistos,
+        )
+        payload.update({"arbitro": acao, "tentativa_seq": tentativa, "efeito_seq": resolucao,
+                        "efeito_ok": efeito_ok, "efeito": efeito, "efeito_payload": detalhes})
+        return efeito_ok, efeito, payload, vistos
+
+    def _resolver_tentativa_livre(self, p, it, peca, alvo, texto):
+        acao = peca["acao"]
+        if acao in ("atacar", "dar") and not alvo:
+            return False, "Indique um alvo que você consiga identificar.", {}, []
+        if acao == "tirar_a_propria_vida":
+            vistos = self.matar(p, "propria")
+            return True, "Você tirou a própria vida.", {}, vistos
+        campos = it.model_dump(exclude_none=True)
+        campos.update(acao=acao, alvo=alvo, texto=texto[:120] if acao == "projeto" else None)
+        campos.update({k: peca[k] for k in ("item", "quantidade") if peca.get(k) is not None})
+        try:
+            tentativa = Intent.model_validate(campos)
+        except ValidationError:
+            return False, "O árbitro não conseguiu interpretar os dados da tentativa.", {}, []
+        return self.sim.apply(p, tentativa)
 
     def _alvo_no_texto(self, p: Person, txt: str) -> str | None:
-        """Quem a ação livre violenta atinge: a pessoa ao alcance cujo nome (ou descrição) aparece no texto;
-        se o texto não nomeia ninguém e só há uma pessoa ao alcance, ela."""
-        sim, w = self.sim, self.sim.world
-        vistos = sim.refs.get(p.pid, {})                 # só quem a pessoa viu neste turno
-        perto = [(lab, sim.people[pid]) for lab, pid in vistos.items()
-                 if pid != p.pid and sim.people[pid].alive_human and w.adjacent_open(p.pos, sim.people[pid].pos)]
-        low = txt.lower()
-        for lab, q in perto:
-            if lab.lower() in low or (q.pid in p.known and q.name.split()[0].lower() in low):
-                return lab
-        return perto[0][0] if len(perto) == 1 else None
+        """Resolve uma única referência visível. Alcance e demais condições ficam com o motor."""
+        mencoes = []
+        for rotulo, pid in self.sim.refs.get(p.pid, {}).items():
+            pessoa = self.sim.people[pid]
+            if pessoa.pid == p.pid or not pessoa.alive_human:
+                continue
+            nomes = {rotulo, re.sub(r" \(\d+\)$", "", rotulo)}
+            if pid in p.known:
+                nomes.add(pessoa.name.split()[0])
+            for nome in nomes:
+                padrao = rf"(?<!\w){re.escape(nome)}(?!\w)"
+                mencoes.extend((m.span(), rotulo) for m in re.finditer(padrao, txt, flags=re.IGNORECASE))
+
+        # Um nome completo desambigua o primeiro nome que ocupa o mesmo trecho.
+        especificas = {rotulo for (inicio, fim), rotulo in mencoes
+                       if not any(a <= inicio and fim <= b and (a, b) != (inicio, fim)
+                                  for (a, b), _ in mencoes)}
+        return especificas.pop() if len(especificas) == 1 else None
 
     def resolver_ataque(self, p: Person, alvo: Person) -> str:
         """Igual ao núcleo, mas a morte tem consequência: luto da família e dos amigos, órfãos."""
@@ -944,7 +964,7 @@ class Sociedade(Fisica, Cenario):
             if q.saude <= 0:
                 self.matar(q, "fome")
 
-    def matar(self, q: Person, causa: str) -> None:
+    def matar(self, q: Person, causa: str) -> list[str]:
         sim = self.sim
         q.status, q.causa_morte = DEAD, causa
         self.morte_em[q.pid] = sim.tick
@@ -956,6 +976,7 @@ class Sociedade(Fisica, Cenario):
         sim.log.emit(sim.tick, q.pid, "morte", {"vitima": q.pid, "causa": causa}, status="engine", visible_to=seen)
         self.luto(q, causa)
         self.orfaos(q)
+        return seen
 
     def orfaos(self, q: Person) -> None:
         """Filhos de quem morreu passam ao cônjuge ou a um parente da casa; sem ninguém, ficam sem quem os alimente."""

@@ -3,8 +3,7 @@
 O habitante pode escrever qualquer coisa ("subo no telhado e jogo pão por cima do muro"). O árbitro
 só PROPÕE qual peça física aquilo é (danificar, reforçar, arremessar...) e com que itens; quem
 decide se é possível, se dá certo e quem vê continua sendo o motor (Simulation.apply / cenário).
-Se o texto não corresponde a nenhuma peça, a ação continua valendo como ato social: é registrada e
-quem está perto vê (um discurso, uma oração, um protesto, uma música).
+Se o texto não corresponde a uma peça executável, fica como expressão observável no cenário.
 
 Dois árbitros:
   ArbitroRegras  palavras-chave em português; determinístico; padrão (sem custo)
@@ -92,12 +91,42 @@ REGRAS = [
 ]
 
 
+_CITACAO = re.compile(r"""["“«][^"”»]*(?:["”»]|$)|(?<!\w)['‘][^'’]*(?:['’]|$)""")
+_CONTEXTO = re.compile(
+    r"\b(?:se|caso|talvez|hipoteticamente|suponho|supondo|penso|imagino|pretendo|planejo|quero|"
+    r"poderia|deveria|digo|disse|falo|falei|ouvi|repito|pergunto|prometo|finjo|"
+    r"brincadeira|ironia|sarcasmo)\b"
+)
+_NEGACAO = re.compile(r"\b(?:nao|nunca|jamais|nem)\b")
+
+
+def texto_acionavel(texto: str) -> str:
+    """Isola trechos afirmativos. A classificação por regras continua conservadora."""
+    trechos = []
+    for frase in re.split(r"(?<=[.!?;])\s+|\n+", _CITACAO.sub(" ", texto or "")):
+        if frase.rstrip().endswith("?") or _CONTEXTO.search(_norm(frase)):
+            continue
+        partes = re.split(r",\s+|\s+(?:e|mas)\s+", frase, flags=re.IGNORECASE)
+        afirmativas = []
+        for parte in partes:
+            # Uma justificativa negativa ("quebro o muro para não passar fome") não nega a ação.
+            comando = re.split(r"\s+(?:para|pra)\s+", _norm(parte), maxsplit=1)[0]
+            if not _NEGACAO.search(comando):
+                afirmativas.append(parte)
+            elif any(re.search(pat, comando) for _, pat in REGRAS):
+                # A negação também pode reger um verbo coordenado: "não pego e quebro".
+                break
+        else:
+            trechos.append(frase if len(afirmativas) == len(partes) else " ".join(afirmativas))
+    return " ".join(trechos).strip(" .,!;")
+
+
 class ArbitroRegras:
     nome = "regras"
 
     def interpretar(self, texto: str, acoes: tuple[str, ...] | list[str] = PECAS, contexto: str = "") -> dict | None:
         """Devolve {"acao": peça, "item": ..., "quantidade": ...} ou None (ato social, sem efeito físico)."""
-        t = _norm(texto or "")
+        t = _norm(texto_acionavel(texto))
         for peca, pat in REGRAS:
             if peca in acoes and re.search(pat, t):
                 out = {"acao": peca}
@@ -117,7 +146,7 @@ class ArbitroLLM:
     """Usa um cliente LLM (o mesmo do cérebro) para classificar a ação livre; resposta em cache."""
 
     nome = "llm"
-    VERSAO = 1
+    VERSAO = 2
 
     def __init__(self, client, log, model_tag: str | None = None) -> None:
         self.client, self.log = client, log
@@ -126,12 +155,16 @@ class ArbitroLLM:
         self.stats = {"llm": 0, "cache": 0, "falha": 0}
 
     def interpretar(self, texto: str, acoes=PECAS, contexto: str = "") -> dict | None:
+        texto = texto_acionavel(texto)
+        if not texto:
+            return None
         pecas = [p for p in PECAS if p in acoes] + ["nenhum"]
-        system = ("Você é o árbitro de um mundo simulado. Recebe o que um habitante disse que vai fazer e responde "
-                  "qual ação física do mundo aquilo é. Não invente resultado: só classifique. Opções:\n" +
+        system = ("Você é o árbitro de um mundo simulado. Classifique apenas uma tentativa física expressa "
+                  "pelo próprio habitante. Fala, citação, negação, plano futuro, hipótese e dúvida são 'nenhum'. "
+                  "Nunca atribua um resultado à ação. Opções:\n" +
                   "\n".join(f"- {p}: {AJUDA_PECAS[p]}" for p in pecas) +
                   '\nResponda só JSON: {"acao": opção, "item": "comida"|"dinheiro"|"pedra"|null, "quantidade": número|null}')
-        prompt = f"Situação: {contexto}\nO habitante faz: {texto}"
+        prompt = f"Situação: {contexto}\nDescrição do habitante: {texto}"
         schema = {"type": "object", "properties": {"acao": {"type": "string", "enum": pecas},
                                                    "item": {"type": ["string", "null"], "enum": ["comida", "dinheiro", "pedra", None]},
                                                    "quantidade": {"type": ["number", "null"]}}, "required": ["acao"]}
