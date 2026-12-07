@@ -1,6 +1,8 @@
 """Testes das correções apontadas na revisão (PESQUISA_IA_LOCAL_CUSTO_ZERO.md §8)."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from genesis.brains.llm import LLMBrain
@@ -66,6 +68,82 @@ def test_invalid_json_is_logged_and_replayed_as_invalid():
     Simulation(Scenario(seed=3, n_humans=3, ticks=8), brain, log).run()
     assert brain.stats["falha_parse"] > 0 and brain.stats["llm"] == 0
     assert log.db.execute("SELECT COUNT(*) FROM llm_calls WHERE transport_ok=1 AND parsed_ok=0").fetchone()[0] > 0
+
+
+@pytest.mark.parametrize("cenario", ["surto", "sociedade"])
+@pytest.mark.parametrize(
+    ("resposta", "origem", "transporte_ok"),
+    [
+        ("não é JSON", "falha_parse", 1),
+        (None, "falha_parse", 1),
+        (ConnectionError("servidor fora do ar"), "falha_transporte", 0),
+    ],
+)
+def test_falha_da_llm_nao_entrega_decisao_ao_mock(cenario, resposta, origem, transporte_ok, monkeypatch):
+    class Cliente:
+        def complete(self, system, prompt, seed):
+            if isinstance(resposta, ConnectionError):
+                raise resposta
+            return resposta, None, None
+
+    log = EventLog()
+    brain = LLMBrain(Cliente(), log, seed=2, every=1)
+    sim = Simulation(Scenario(seed=2, cenario=cenario, n_humans=4, ticks=1), brain, log)
+    propostas_do_mock = []
+
+    def decidir_pela_pessoa(*args):
+        propostas_do_mock.append(cenario)
+        return Intent(acao="mover", direcao="N", pensamento="Quero ir ao norte.")
+
+    monkeypatch.setattr(brain.routine, "decide", decidir_pela_pessoa)
+    monkeypatch.setattr(brain.routine, "_routine", decidir_pela_pessoa)
+
+    sim.run()
+
+    eventos = [e for e in log.events() if e["payload"].get("origem") == origem]
+    assert eventos and all(e["type"] == "esperar" and e["status"] == "accepted" for e in eventos)
+    assert all(e["payload"]["intencao"]["pensamento"] == "" for e in eventos)
+    assert not propostas_do_mock
+    assert brain.stats[origem] == len(eventos)
+    assert log.db.execute("SELECT DISTINCT transport_ok, parsed_ok FROM llm_calls").fetchall() == [
+        (transporte_ok, 0)
+    ]
+
+
+def test_falha_pausa_plano_e_rotina_ate_decisao_valida(monkeypatch):
+    class Cliente:
+        respostas = iter((
+            '{"acao":"ir_para","destino":"Padaria São Jorge","perigo":0.4}',
+            "não é JSON",
+            '{"acao":"ir_para","destino":"Mercearia Central"}',
+        ))
+
+        def complete(self, system, prompt, seed):
+            return next(self.respostas), None, None
+
+    log = EventLog()
+    brain = LLMBrain(Cliente(), log, seed=2, every=1, min_gap=3)
+    sim = Simulation(Scenario(seed=2, n_humans=4, ticks=0), brain, log)
+    pessoa = sim.acting_humans()[0]
+    persona = sim.persona(pessoa)
+    obs = replace(sim.perceive(pessoa), inside=None, witnessed=[], heard=[], proposals=[], news=[])
+    monkeypatch.setattr(brain.routine, "_routine", lambda *args: Intent(acao="mover", direcao="N"))
+
+    assert brain.decide(persona, obs).destino == "Padaria São Jorge"
+    assert brain.decide(persona, replace(obs, tick=1)).destino == "Padaria São Jorge"
+    assert brain.origin[persona.pid] == "plano"
+
+    assert brain.decide(persona, replace(obs, tick=3)).acao == "esperar"
+    assert brain.origin[persona.pid] == "falha_parse"
+    for tick in (4, 5):
+        pausa = brain.decide(persona, replace(obs, tick=tick))
+        assert pausa == Intent(acao="esperar", perigo=0.4)
+        assert brain.origin[persona.pid] == "aguardando_llm"
+    assert log.db.execute("SELECT COUNT(*) FROM llm_calls").fetchone()[0] == 2
+
+    assert brain.decide(persona, replace(obs, tick=6)).destino == "Mercearia Central"
+    assert brain.decide(persona, replace(obs, tick=7)).destino == "Mercearia Central"
+    assert brain.origin[persona.pid] == "plano"
 
 
 def test_ambiguous_target_is_rejected():

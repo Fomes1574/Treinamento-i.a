@@ -14,6 +14,7 @@
   permite tudo e não obriga nada.
 - **Como funciona:** [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
 - **Cenários disponíveis:** [`docs/CENARIOS.md`](docs/CENARIOS.md).
+- **Prioridade de implementação:** [Fase 1 de causalidade e autonomia](docs/pesquisas/08_ROADMAP_E_ACEITACAO.md).
 
 ## 2. O que já está pronto e testado
 
@@ -30,7 +31,7 @@
 | Mock com livre-arbítrio: emoções, contágio, luto com reação sorteada, traços como peso de probabilidade | Pronto |
 | Bancada de fidelidade (`python -m genesis.bancada`) | Pronta; **nunca rodou com modelo real** |
 | Studio: Observatório com a arte do Blender, replays e modo ao vivo (`python -m genesis.serve`) | Pronto |
-| 125 testes (`python -m pytest -q`) | Passando |
+| Testes automatizados | [Suíte e cobertura](docs/ARQUITETURA.md#11-testes-python--m-pytest--q-132) |
 
 ## 3. O que já foi executado com IA de verdade
 
@@ -59,6 +60,17 @@ Os prompts mudaram (versão 3), então o cache da primeira rodada não vale mais
 novo.
 
 ## 4. Próximos passos, em ordem
+
+### 4.0. Fase 1 de causalidade e autonomia
+
+A [CI de referência](https://github.com/Fomes1574/Treinamento-i.a/actions/runs/47722249282) confirmou os 125
+testes da base `d993c6e`. O primeiro incremento cobre falhas de decisão da LLM. Sete regressões reproduziram
+a delegação indevida ao mock no surto e na sociedade, a interrupção da simulação com resposta nula e a
+necessidade de aguardar uma nova decisão válida para retomar plano ou rotina.
+
+O próximo incremento começa pelo árbitro de ações livres. Reproduzir casos de negação, hipótese, citação,
+alvo ausente ou ambíguo e efeito físico rejeitado. Em seguida, separar intenção, tentativa e efeito no motor
+preservando os testes e o contrato de replay. Planejamento persistente e reprodução exata continuam pendentes.
 
 ### 4.1. Rodar a bancada no PC do usuário
 

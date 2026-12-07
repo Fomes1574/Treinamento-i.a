@@ -2,7 +2,8 @@
 
 Cognição em camadas: o LLM só é chamado quando a percepção é saliente, quando há
 votação aberta ou a cada `every` turnos. Nos outros turnos o agente segue o plano
-que o LLM escolheu (ex.: ir_para) ou a rotina do MockBrain.
+que o LLM escolheu (ex.: ir_para) ou a rotina do MockBrain. Após uma falha de
+decisão, aguarda uma resposta válida.
 """
 from __future__ import annotations
 
@@ -195,7 +196,7 @@ class LLMBrain:
     """Cognição em camadas com orçamento por agente.
 
     Origem de cada decisão (em `self.origin[pid]`, gravada pelo motor no evento):
-      llm | cache | plano | rotina | falha_transporte | falha_parse
+      llm | cache | plano | rotina | falha_transporte | falha_parse | aguardando_llm
     """
 
     def __init__(self, client, log, seed: int, every: int = 6, salience: float = 0.6,
@@ -219,7 +220,8 @@ class LLMBrain:
         self.last_call: dict[str, int] = {}
         self.calls_today: dict[tuple[str, int], int] = {}
         self.origin: dict[str, str] = {}
-        self.stats = {"llm": 0, "cache": 0, "falha_transporte": 0, "falha_parse": 0, "plano": 0, "rotina": 0}
+        self.stats = {"llm": 0, "cache": 0, "falha_transporte": 0, "falha_parse": 0,
+                      "plano": 0, "rotina": 0, "aguardando_llm": 0}
 
     def system_prompt(self, persona: Persona, obs: Observation) -> tuple[str, dict, int]:
         quem = persona.describe() + ("\n" + ENQUADRAMENTO if self.enquadramento else "")
@@ -251,7 +253,7 @@ class LLMBrain:
         offset = zlib.crc32(pid.encode()) % self.every
         return obs.salience >= self.salience or (t + offset) % self.every == 0
 
-    def _fallback(self, persona: Persona, obs: Observation, origin: str) -> Intent:
+    def _between_calls(self, persona: Persona, obs: Observation, origin: str) -> Intent:
         self.origin[persona.pid] = origin
         self.stats[origin] += 1
         plan = self.plans.get(persona.pid)
@@ -265,14 +267,21 @@ class LLMBrain:
         it.perigo = self.last_danger.get(persona.pid)
         return it
 
+    def _wait_for_model(self, pid: str, origin: str) -> Intent:
+        self.origin[pid] = origin
+        self.stats[origin] += 1
+        return Intent(acao="esperar", perigo=self.last_danger.get(pid))
+
     def decide(self, persona: Persona, obs: Observation) -> Intent:
         pid = persona.pid
         if not self._should_call(persona, obs):
+            if self.origin.get(pid) in ("falha_transporte", "falha_parse", "aguardando_llm"):
+                return self._wait_for_model(pid, "aguardando_llm")
             plan = self.plans.get(pid)
             recusado = any(k in obs.last_result for k in ("trancada", "não conhece", "Não há caminho", "não é possível"))
             if plan and plan.acao == "ir_para" and obs.inside != plan.destino and not recusado:
-                return self._fallback(persona, obs, "plano")
-            it = self._fallback(persona, obs, "rotina")
+                return self._between_calls(persona, obs, "plano")
+            it = self._between_calls(persona, obs, "rotina")
             if obs.cenario == "surto" or it.acao in ROTINA_PERMITIDA:
                 return it
             # a rotina queria um ato que não é rotina: quem decide é a pessoa (o modelo), se houver orçamento
@@ -308,7 +317,9 @@ class LLMBrain:
         if error is not None:
             self.log.log_llm(obs.tick, pid, key, self.model_tag, full_prompt, None, transport_ok=False,
                              parsed_ok=False, error=error, params=params, latency_ms=latency)
-            return self._fallback(persona, obs, "falha_transporte")
+            return self._wait_for_model(pid, "falha_transporte")
+        if text is None:
+            text = ""  # resposta vazia é inválida, mas pode ser reproduzida pelo cache
         try:
             intent = Intent.model_validate(extract_json(text))
             ok = True
@@ -320,7 +331,7 @@ class LLMBrain:
                          from_cache=from_cache, error=error, params=params, latency_ms=latency,
                          in_tok=in_tok, out_tok=out_tok)
         if not ok:
-            return self._fallback(persona, obs, "falha_parse")
+            return self._wait_for_model(pid, "falha_parse")
         origin = "cache" if from_cache else "llm"
         self.origin[pid] = origin
         self.stats[origin] += 1

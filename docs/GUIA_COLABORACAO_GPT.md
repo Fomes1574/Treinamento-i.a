@@ -19,7 +19,7 @@
 
 ```bash
 pip install pydantic pytest          # uma vez
-python -m pytest -q                  # tem que passar tudo (hoje: 125 testes)
+python -m pytest -q                  # roda a suíte completa
 node tests/visual/teste_visual.js    # se mexeu em studio/ (precisa de Node + Playwright)
 ```
 

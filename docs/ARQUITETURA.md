@@ -129,6 +129,10 @@ O cérebro `llm` (`brains/llm.py`) funciona assim:
 - **Entre chamadas:** segue o plano (ir a algum lugar) ou a rotina. A rotina só pode trabalhar, andar, comprar,
   vender, pegar ou esperar (`ROTINA_PERMITIDA`). Qualquer outro ato (roubar, dar, quebrar, atacar, protestar) é
   escolha da pessoa e por isso passa pelo modelo.
+- **Falha na decisão:** erro de transporte ou resposta inválida faz o habitante esperar sem atribuir um novo
+  pensamento a ele. O registro indica `falha_transporte` ou `falha_parse` no turno da chamada e
+  `aguardando_llm` nos turnos de espera entre chamadas. Plano e rotina ficam suspensos para esse habitante
+  até uma intenção válida. O limite de chamadas do habitante e a passagem do tempo continuam valendo.
 - **Prompt:** retrato da pessoa + `ENQUADRAMENTO` (você é esta pessoa, não um assistente; o pensamento é secreto;
   desligável com `--sem-enquadramento`) + mundo + ações do cenário + esquema JSON. O prompt nunca diz o que
   sentir.
@@ -211,7 +215,7 @@ Mede, sem rodar a sociedade inteira, se um modelo e um prompt fazem cada persona
 Métricas: espalhamento entre sombrias e boas, falso alarme no dia comum, moralização e a mudança da mãe comum entre
 o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md).
 
-## 11. Testes (`python -m pytest -q`: 125)
+## 11. Testes (`python -m pytest -q`: 132)
 
 | Arquivo | Testes | O que garante |
 |---|---|---|
@@ -220,7 +224,7 @@ o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md
 | `test_contrato_servidor.py` | 18 | Contrato do Studio e servidor local |
 | `test_invariantes.py` | 16 | Leis do surto: mortos não agem, registro append-only, determinismo, sem vazamento |
 | `test_fisica.py` | 12 | Muro, arremesso, chão, esconderijos, vigias, árbitro, livre-arbítrio, correções da primeira rodada com LLM |
-| `test_correcoes.py` | 9 | Replay estrito, run_id único, falhas de transporte e de JSON, alvo ambíguo, quórum, snapshots, cenário inválido |
+| `test_correcoes.py` | 16 | run_id único, falhas de transporte e de resposta, pausa e recuperação da LLM, alvo ambíguo, quórum, snapshots, cenário inválido |
 | `test_estresse.py` | 8 | Até 300 habitantes |
 | `test_bancada.py` | 3 | Métricas da bancada; retratos sem prever ação |
 | `test_visual.py` | 1 | Studio no Chromium (pulado sem Node e Playwright) |

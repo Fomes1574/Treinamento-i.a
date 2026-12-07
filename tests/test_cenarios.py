@@ -226,7 +226,7 @@ def test_llm_prompt_generico_e_acao_fora_do_mundo():
     assert fake.systems and "Cada turno dura 1 dia" in fake.systems[0] and "acao_livre" in fake.systems[0]
     assert "comprar" in fake.schemas[0]["properties"]["acao"]["enum"]
     assert sim.cenario.contadores["acoes_livres"] > 0
-    # no surto não existe comprar: a resposta vira falha de parse e cai na rotina
+    # no surto não existe comprar: a resposta vira falha de parse e o agente espera
     bad = Fake({"acao": "comprar", "item": "comida"})
     log2 = EventLog()
     b2 = LLMBrain(bad, log2, 2, every=1)
