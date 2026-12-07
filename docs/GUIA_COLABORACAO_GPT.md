@@ -32,6 +32,12 @@ Mensagem de commit em português, no formato `tipo(área): o que mudou`. Exemplo
 - `feat(studio): filtro de eventos por prédio`
 - `docs: resultado do teste com qwen3.5:4b`
 
+## Validação remota (GitHub Actions)
+
+O workflow [Genesis CI](https://github.com/Fomes1574/Treinamento-i.a/actions/workflows/genesis-ci.yml) executa a suíte completa a cada push na main, em pull requests para main e sob disparo manual (Run workflow). Utiliza runner padrão Linux, Python 3.11, Node 22, Playwright/Chromium e as dependências declaradas em pyproject.toml. Não usa Ollama, serviços de IA pagos, segredos, runners próprios ou a GPU do proprietário. As provas de desempenho de LLM local continuam separadas.
+
+Acompanhe o SHA exato testado e os logs em Actions; uma execução verde não valida commits posteriores. Não ignore falhas nem desabilite testes para obter verde. Antes de publicar mudanças no motor, preserve a regra de testar localmente quando possível. Se o ambiente de trabalho não tiver acesso ao checkout ou à execução local, valide em uma branch temporária de revisão com PR para main, mantenha a main intacta até o resultado verde e encerre a branch após integração; não crie linhas paralelas de desenvolvimento. A CI também verifica alterações diretas na main, mas não as bloqueia por si só. Não há proteção de branch configurada por este commit.
+
 ## 3. Mapa do repositório
 
 | Caminho | O que é | Quem manda |

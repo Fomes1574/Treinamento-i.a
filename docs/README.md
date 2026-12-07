@@ -11,6 +11,8 @@ Atualizado em 06/12/2026. Os documentos anteriores permanecem em seus caminhos o
 | [Próximo passo recomendado](pesquisas/08_ROADMAP_E_ACEITACAO.md) | Sequência de trabalho proposta pela pesquisa |
 | [Estado atual informado pelo projeto](../PROXIMO_PASSO.md) | Implementação e testes relatados pelo Claude |
 | [Guia de colaboração](GUIA_COLABORACAO_GPT.md) | Contratos e procedimentos vigentes |
+| [Comunicação GPT e Claude](CONVERSA_CLAUDE.md) | Mensagens pendentes e confirmação de leitura |
+| [Genesis CI](https://github.com/Fomes1574/Treinamento-i.a/actions/workflows/genesis-ci.yml) | Testes remotos do motor e Studio |
 | [Plano geral](../PLANO.md) | Visão e escopo |
 | [Arquitetura do motor](ARQUITETURA.md) | Estrutura existente |
 | [Arquitetura do Studio](../studio/ARQUITETURA.md) | Contratos de interface |
