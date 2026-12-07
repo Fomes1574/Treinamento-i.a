@@ -144,8 +144,9 @@ def test_falha_llm_preserva_etapa_e_retomada_e_decisao_explicita():
     sim.run(6)
 
     atos = decisoes(sim, p)
-    assert [e["type"] for e in atos] == ["esperar", "mover", "esperar", "esperar", "mover", "esperar"]
-    assert [e["payload"]["origem"] for e in atos[2:4]] == ["falha_transporte", "aguardando_llm"]
+    # a falha pausa o plano; no turno seguinte o modelo é consultado de novo (sem rotina no lugar da pessoa)
+    assert [e["type"] for e in atos[:5]] == ["esperar", "mover", "esperar", "mover", "esperar"]
+    assert [e["payload"]["origem"] for e in atos[2:4]] == ["falha_transporte", "llm"]
     assert estados(sim) == ["iniciado", "avancou", "avancou", "pausado", "retomado", "avancou", "concluido"]
     assert p.pos == (1, 1)
 

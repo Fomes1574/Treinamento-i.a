@@ -94,30 +94,32 @@ REGRAS = [
 _CITACAO = re.compile(r"""["“«][^"”»]*(?:["”»]|$)|(?<!\w)['‘][^'’]*(?:['’]|$)""")
 _CONTEXTO = re.compile(
     r"\b(?:se|caso|talvez|hipoteticamente|suponho|supondo|penso|imagino|pretendo|planejo|quero|"
-    r"poderia|deveria|digo|disse|falo|falei|ouvi|repito|pergunto|prometo|finjo|"
+    r"posso|possa|podia|poderia|devo|deveria|digo|disse|falo|falei|ouvi|repito|pergunto|prometo|finjo|"
     r"brincadeira|ironia|sarcasmo)\b"
 )
 _NEGACAO = re.compile(r"\b(?:nao|nunca|jamais|nem)\b")
 
 
 def texto_acionavel(texto: str) -> str:
-    """Isola trechos afirmativos. A classificação por regras continua conservadora."""
+    """Isola as orações afirmativas, uma a uma. Hipótese, desejo, fala, citação, pergunta e negação não viram
+    tentativa; mas descartar uma oração não apaga as outras da mesma frase: em "Se ninguém abre, eu arrombo o
+    portão" ou "Penso nos meus filhos e pego a pedra", a ação afirmada continua sendo uma tentativa."""
     trechos = []
     for frase in re.split(r"(?<=[.!?;])\s+|\n+", _CITACAO.sub(" ", texto or "")):
-        if frase.rstrip().endswith("?") or _CONTEXTO.search(_norm(frase)):
+        if frase.rstrip().endswith("?"):
             continue
-        partes = re.split(r",\s+|\s+(?:e|mas)\s+", frase, flags=re.IGNORECASE)
-        afirmativas = []
+        partes = re.split(r"[,:]\s+|\s+(?:e|mas|ent[aã]o|porque|pois|depois)\s+", frase, flags=re.IGNORECASE)
         for parte in partes:
+            norm = _norm(parte)
+            if _CONTEXTO.search(norm):
+                continue
             # Uma justificativa negativa ("quebro o muro para não passar fome") não nega a ação.
-            comando = re.split(r"\s+(?:para|pra)\s+", _norm(parte), maxsplit=1)[0]
-            if not _NEGACAO.search(comando):
-                afirmativas.append(parte)
-            elif any(re.search(pat, comando) for _, pat in REGRAS):
-                # A negação também pode reger um verbo coordenado: "não pego e quebro".
-                break
-        else:
-            trechos.append(frase if len(afirmativas) == len(partes) else " ".join(afirmativas))
+            comando = re.split(r"\s+(?:para|pra)\s+", norm, maxsplit=1)[0]
+            if _NEGACAO.search(comando):
+                if any(re.search(pat, comando) for _, pat in REGRAS):
+                    break           # a negação também rege o verbo coordenado: "não pego e quebro"
+                continue
+            trechos.append(parte)
     return " ".join(trechos).strip(" .,!;")
 
 

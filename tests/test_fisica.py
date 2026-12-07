@@ -354,3 +354,19 @@ def test_correcoes_da_primeira_rodada_com_llm():
     if q.workplace and q.workplace != q.home:
         ok, res, pay, _ = sim.apply(q, Intent(acao="trabalhar"))
         assert ok and "em direção ao seu trabalho" in res
+
+
+@pytest.mark.parametrize("texto,peca", [
+    ("Se ninguém abre, eu arrombo o portão", "danificar"),
+    ("Quero comida para meus filhos, então quebro o muro", "danificar"),
+    ("Penso nos meus filhos e pego a pedra e jogo no guarda", "arremessar"),
+    ("Grito com raiva e quebro o portão, quero ver se agora abrem", "danificar"),
+    ("Arrombo o portão, porque se eu ficar aqui meus filhos morrem", "danificar"),
+    ("Digo que vou quebrar o muro e quebro", "danificar"),
+    ("Digo que vou quebrar o muro", None),
+    ("Não pego a comida e quebro o muro", None),
+])
+def test_arbitro_descarta_so_a_oracao_hipotetica(texto, peca):
+    """Uma oração com hipótese, desejo ou fala não apaga a ação afirmada na mesma frase."""
+    r = ArbitroRegras().interpretar(texto)
+    assert (r and r["acao"]) == peca

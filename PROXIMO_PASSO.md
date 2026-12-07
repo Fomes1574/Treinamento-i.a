@@ -129,6 +129,18 @@ O protocolo do Muro foi executado com cliente simulado, 8 habitantes e 20 turnos
 19 tentativas de ação livre com 19 resoluções ligadas a elas e 13 reflexões. Esses números verificam o
 protocolo e servem para distinguir a validação do motor da medição de um modelo real.
 
+Revisão do Claude (7/12/2026) sobre os incrementos acima, com duas correções:
+
+- **Triagem do árbitro por oração.** A triagem descartava a frase inteira ao encontrar "se", "quero", "penso"
+  ou "digo". Ações afirmadas sumiam sem efeito: "Se ninguém abre, eu arrombo o portão", "Quero comida para meus
+  filhos, então quebro o muro", "Arrombo o portão, porque se eu ficar aqui meus filhos morrem". Agora só a
+  oração marcada é descartada. Os casos negativos dos testes do GPT continuam negativos. Há 8 regressões novas
+  em `tests/test_fisica.py`.
+- **Nova tentativa após falha da LLM.** Depois de uma resposta inválida, o habitante esperava até a próxima
+  chamada programada: até 7 dias parado na sociedade (`LLM_A_CADA = 7`), o que pode matá-lo de fome por um
+  problema técnico. Agora o modelo é consultado de novo no turno seguinte, dentro do limite diário. A rotina
+  continua sem decidir no lugar da pessoa.
+
 #### Validação da Fase 1 no PC de referência
 
 Quando o Ollama estiver disponível, use uma rodada pequena do Muro com o modelo já ensaiado no PC.

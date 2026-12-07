@@ -1019,6 +1019,7 @@ class Sociedade(Fisica, Cenario):
             q.dependentes = [d for d in q.dependentes if not d["vivo"]]
             nomes = " e ".join(d["nome"] for d in vivos)
             sim.remember(novo.pid, "fiz", f"fiquei com {nomes}, {'a filha' if len(vivos) == 1 and vivos[0]['genero'] == 'f' else 'os filhos' if len(vivos) > 1 else 'o filho'} de {q.name}", None, 8)
+
     def _perceber_morte(self, o: Person, q: Person, causa: str | None = None) -> None:
         """Um vínculo dá significado à perda percebida. A causa só vem do momento da morte."""
         from ..psique import parentesco

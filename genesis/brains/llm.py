@@ -251,6 +251,9 @@ class LLMBrain:
         if urgent:
             return True
         ultima_chamada = self.last_call.get(pid)
+        if (self.origin.get(pid) in ("falha_transporte", "falha_parse", "aguardando_llm")
+                and ultima_chamada is not None and t > ultima_chamada):
+            return True     # a decisão falhou: tenta de novo no turno seguinte, em vez de esperar dias parado
         if ultima_chamada is not None and t - ultima_chamada < self.min_gap:
             return False
         plano = self.planejamento.planos.get(pid)

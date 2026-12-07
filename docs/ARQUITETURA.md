@@ -145,10 +145,10 @@ O cérebro `llm` (`brains/llm.py`) funciona assim:
   o plano, substituí-lo ou escolher uma ação avulsa. O SQLite guarda as transições em eventos privados
   `plano`. O estado em execução permanece entre turnos, com retomada após reinício reservada aos checkpoints.
 - **Falha na decisão:** erro de transporte ou resposta inválida faz o habitante esperar sem atribuir um novo
-  pensamento a ele. O registro indica `falha_transporte` ou `falha_parse` no turno da chamada e
-  `aguardando_llm` nos turnos de espera entre chamadas. O progresso fica guardado e a retomada de um plano
-  pausado exige uma nova decisão do habitante. O limite de chamadas do habitante e a passagem do tempo continuam
-  valendo.
+  pensamento a ele. O registro indica `falha_transporte` ou `falha_parse` no turno da chamada. No turno
+  seguinte o modelo é consultado de novo, sem esperar o intervalo mínimo (`min_gap`) nem a rotina de `every`
+  turnos; `aguardando_llm` só aparece quando o limite diário de chamadas impede a nova consulta. O progresso fica
+  guardado e a retomada de um plano pausado exige uma nova decisão do habitante.
 - **Prompt:** retrato da pessoa + `ENQUADRAMENTO` (você é esta pessoa, não um assistente; o pensamento é secreto;
   desligável com `--sem-enquadramento`) + mundo + ações do cenário + esquema JSON. O prompt nunca diz o que
   sentir.
@@ -198,8 +198,10 @@ Um cenário é uma subclasse de `Cenario` (`genesis/cenarios/base.py`) ou um arq
 **Árbitro** (`arbitro.py`): recebe a descrição do habitante e propõe uma ação física do catálogo.
 
 - Os árbitros por regras e por LLM compartilham a triagem de citações, negações, perguntas e marcas explícitas
-  de hipótese ou ironia. O texto sem peça executável fica registrado como expressão observável. A interpretação
-  por regras depende de marcas textuais. A versão do prompt e cache do árbitro LLM é 2.
+  de hipótese, desejo, fala ou ironia (`texto_acionavel`). A triagem é feita **por oração**: uma oração
+  hipotética não apaga a ação afirmada na mesma frase ("Se ninguém abre, eu arrombo o portão" é tentativa;
+  "Se faltar comida, posso quebrar o muro" não é). O texto sem peça executável fica registrado como expressão
+  observável. A versão do prompt e cache do árbitro LLM é 2.
 - Doar e atacar por ação livre exigem um alvo identificável. A resolução usa a referência explícita ou uma única
   pessoa mencionada entre as referências visíveis. A física do motor verifica alcance e demais condições.
 - O evento `tentativa_acao_livre` registra a operação proposta antes da resolução. O evento `livre_<ação>`

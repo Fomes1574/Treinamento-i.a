@@ -133,16 +133,15 @@ def test_falha_pausa_plano_e_rotina_ate_decisao_valida(monkeypatch):
     assert brain.decide(persona, replace(obs, tick=1)).destino == "Padaria São Jorge"
     assert brain.origin[persona.pid] == "plano"
 
-    assert brain.decide(persona, replace(obs, tick=3)).acao == "esperar"
+    pausa = brain.decide(persona, replace(obs, tick=3))
+    assert pausa == Intent(acao="esperar", perigo=0.4)          # nada de rotina no lugar da pessoa
     assert brain.origin[persona.pid] == "falha_parse"
-    for tick in (4, 5):
-        pausa = brain.decide(persona, replace(obs, tick=tick))
-        assert pausa == Intent(acao="esperar", perigo=0.4)
-        assert brain.origin[persona.pid] == "aguardando_llm"
     assert log.db.execute("SELECT COUNT(*) FROM llm_calls").fetchone()[0] == 2
 
-    assert brain.decide(persona, replace(obs, tick=6)).destino == "Mercearia Central"
-    assert brain.decide(persona, replace(obs, tick=7)).destino == "Mercearia Central"
+    # no turno seguinte o modelo é consultado de novo, sem esperar o intervalo mínimo
+    assert brain.decide(persona, replace(obs, tick=4)).destino == "Mercearia Central"
+    assert brain.origin[persona.pid] == "llm"
+    assert brain.decide(persona, replace(obs, tick=5)).destino == "Mercearia Central"
     assert brain.origin[persona.pid] == "plano"
 
 
