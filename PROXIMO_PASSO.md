@@ -1,7 +1,7 @@
 # Projeto Genesis: estado atual e próximos passos
 
 > Documento de passagem de bastão, para outra IA (ChatGPT, Claude etc.) ou para uma pessoa que vai continuar o
-> trabalho. Atualizado em 6 de dezembro de 2026. Branch: **`main`** (sempre; veja
+> trabalho. Atualizado em 7 de dezembro de 2026. Branch: **`main`** (sempre; veja
 > [`docs/GUIA_COLABORACAO_GPT.md`](docs/GUIA_COLABORACAO_GPT.md)).
 
 ## 1. Contexto em 30 segundos
@@ -31,7 +31,7 @@
 | Mock com livre-arbítrio: emoções, contágio, luto com reação sorteada, traços como peso de probabilidade | Pronto |
 | Bancada de fidelidade (`python -m genesis.bancada`) | Pronta; **nunca rodou com modelo real** |
 | Studio: Observatório com a arte do Blender, replays e modo ao vivo (`python -m genesis.serve`) | Pronto |
-| Testes automatizados | [Suíte e cobertura](docs/ARQUITETURA.md#11-testes-python--m-pytest--q-167) |
+| Testes automatizados | [Suíte e cobertura](docs/ARQUITETURA.md#11-testes-python--m-pytest--q-177) |
 
 ## 3. O que já foi executado com IA de verdade
 
@@ -103,9 +103,18 @@ com 167 testes, incluindo o Studio em Chromium. Localmente, passaram 166 testes 
 regressões cobrem threads distintas, requisições concorrentes, isolamento e fechamento na thread dona.
 Os dois testes de concorrência passaram em oito repetições.
 
-O próximo incremento é a retomada de execução por checkpoint. Começar por um cenário com mock e comparar
-o estado e o digest do resultado retomado com os de uma execução contínua. O ensaio com planos no Ollama
-real segue pendente.
+O quinto incremento permite pausar e retomar o Surto com mock pela CLI. Os testes comparam estado interno,
+eventos, digest e snapshots com a execução contínua, incluindo a troca de processo. Os hashes das execuções
+contínuas de referência (sementes 1002 e 7) coincidiram com os da base `c6fc411`. O uso e o formato estão
+na [arquitetura](docs/ARQUITETURA.md#81-checkpoint-retomável-do-surto).
+
+O commit `2b8fdaa` passou na [CI do PR #5](https://github.com/Fomes1574/Treinamento-i.a/actions/runs/47786691430)
+com 177 testes, incluindo o Studio em Chromium. Localmente, 176 passaram. O teste visual local encontrou
+o executável do Chromium ausente, e o download foi bloqueado no ambiente.
+
+O próximo incremento investiga como a notícia de uma morte chega a parentes e amigos na sociedade. A
+regressão deve distinguir quem presenciou ou recebeu a informação de quem está distante. Checkpoints de
+outros cenários e o ensaio com planos no Ollama real seguem pendentes.
 
 ### 4.1. Rodar a bancada no PC do usuário
 
