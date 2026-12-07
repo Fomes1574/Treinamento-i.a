@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import argparse
 import json
+from contextlib import closing
 from pathlib import Path
 
+from . import checkpoint
 from .brains.llm import LLMBrain, make_client
 from .brains.mock import MockBrain
 from .config import Scenario
@@ -93,6 +95,10 @@ def main(argv=None) -> None:
     ap.add_argument("--humans", type=int, default=30)
     ap.add_argument("--ticks", type=int, default=None, help="turnos (padrão: duração do cenário)")
     ap.add_argument("--db", default=None, help="arquivo SQLite do registro (padrão: memória)")
+    modo = ap.add_mutually_exclusive_group()
+    modo.add_argument("--pausar-no-turno", type=int, metavar="N", help="pausar após N turnos completos")
+    modo.add_argument("--retomar", metavar="CHECKPOINT", help="continuar o Surto com mock a partir de um checkpoint")
+    ap.add_argument("--checkpoint", metavar="ARQUIVO", help="novo SQLite para guardar a execução pausada")
     ap.add_argument("--report", default=None, help="salvar o relatório em Markdown")
     ap.add_argument("--quieto", action="store_true", help="não mostrar progresso")
     ap.add_argument("--sem-enquadramento", action="store_true",
@@ -104,12 +110,43 @@ def main(argv=None) -> None:
     if args.listar:
         print(listar())
         return
+    if (args.pausar_no_turno is None) != (args.checkpoint is None):
+        ap.error("--pausar-no-turno e --checkpoint devem ser usados juntos")
+    if args.retomar:
+        opts = ("cenario", "variante", "condition", "param", "seed", "humans", "ticks", "brain", "arbitro",
+                "sem_enquadramento", "reflexao_dias")
+        if any(getattr(args, opt) != ap.get_default(opt) for opt in opts):
+            ap.error("--retomar usa as configurações salvas no checkpoint")
+        if args.report and Path(args.report).resolve() == Path(args.retomar).resolve():
+            ap.error("--report deve apontar para outro arquivo")
+    if args.checkpoint:
+        if args.cenario != "surto" or args.brain != "mock" or args.arbitro == "llm":
+            ap.error("Checkpoints disponíveis para o cenário surto com cérebro mock e árbitro de regras")
+        if Path(args.checkpoint).exists() or (args.db and Path(args.checkpoint).resolve() == Path(args.db).resolve()):
+            ap.error("--checkpoint precisa apontar para um arquivo novo, separado de --db")
     try:
-        sim = build(args)
-    except ValueError as e:
-        raise SystemExit(str(e))
-    if args.brain == "mock" or args.quieto:
-        sim.run()
+        sim = checkpoint.abrir(args.retomar, args.db) if args.retomar else build(args)
+        with closing(sim.log.db):
+            executar(args, sim)
+    except (ValueError, OSError) as e:
+        raise SystemExit(str(e)) from e
+
+
+def executar(args, sim: Simulation) -> None:
+    if args.pausar_no_turno is not None:
+        turnos = args.pausar_no_turno
+        if not 0 <= turnos < sim.cfg.ticks:
+            raise ValueError("O turno da pausa deve ser menor que a duração da execução e maior ou igual a zero.")
+        if not sim.advance(turnos):
+            checkpoint.salvar(sim, args.checkpoint)
+            if args.json:
+                print(json.dumps({"checkpoint": args.checkpoint, "turnos_completos": sim.tick}, ensure_ascii=False))
+            else:
+                print(f"Execução pausada após {sim.tick} turnos. Checkpoint salvo em {args.checkpoint}.")
+            return
+        sim.run(ticks=0)
+    elif args.brain == "mock" or args.quieto:
+        sim.run(ticks=sim.cfg.ticks - sim.tick)
     else:                                   # LLM: mostra progresso (cada turno pode levar segundos)
         import sys
         import time

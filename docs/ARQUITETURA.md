@@ -211,6 +211,25 @@ Um cenário é uma subclasse de `Cenario` (`genesis/cenarios/base.py`) ou um arq
 - **Digest do surto:** mudanças no núcleo não podem alterar o digest das sementes 1002 e 7 sem justificativa.
 - **O registro é a fonte da verdade:** leis, autores, votos, mortes e indicadores saem de consultas a ele.
 
+### 8.1. Checkpoint retomável do Surto
+
+`checkpoint.py` salva em SQLite o estado após um turno completo com cérebro mock. O arquivo contém apenas
+a execução escolhida e inclui habitantes, memória, filas de percepção, portas, propostas, estado do
+cenário e dos agentes, geradores aleatórios completos, configuração, eventos e snapshots. O formato tem
+versão própria e verifica o digest do estado, da configuração e dos eventos. Mudanças incompatíveis no
+estado ou nas regras do Surto exigem revisão dessa versão.
+
+```bash
+python -m genesis.run --cenario surto --brain mock --seed 1002 --ticks 180 --pausar-no-turno 108 --checkpoint saida/pausa.sqlite
+python -m genesis.run --retomar saida/pausa.sqlite --db saida/retomada.sqlite
+```
+
+A pausa deixa o registro aberto. A retomada usa a duração e os parâmetros salvos, preserva o histórico e
+grava o evento final ao encerrar. O arquivo de pausa é publicado inteiro em um caminho novo, em volume
+com suporte a hard links, como NTFS. A retomada lê esse arquivo e pode gravar em um banco novo ou continuar
+em memória. O formato de replay do Studio segue independente. Outros cenários e os estados de LLM e cache
+ficam para incrementos posteriores.
+
 ## 9. Studio e contrato
 
 - `export.py` grava o contrato `genesis-replay` v2 (resumo em [`GUIA_COLABORACAO_GPT.md`](GUIA_COLABORACAO_GPT.md),
@@ -234,7 +253,7 @@ Mede, sem rodar a sociedade inteira, se um modelo e um prompt fazem cada persona
 Métricas: espalhamento entre sombrias e boas, falso alarme no dia comum, moralização e a mudança da mãe comum entre
 o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md).
 
-## 11. Testes (`python -m pytest -q`: 167)
+## 11. Testes (`python -m pytest -q`: 177)
 
 | Arquivo | Testes | O que garante |
 |---|---|---|
@@ -244,6 +263,7 @@ o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md
 | `test_invariantes.py` | 16 | Leis do surto: mortos não agem, registro append-only, determinismo, sem vazamento |
 | `test_fisica.py` | 33 | Física, livre-arbítrio, triagem de ações livres, alvos e registro de tentativa e efeito |
 | `test_planejamento.py` | 10 | Etapas escolhidas, chegada, trabalho, obstáculos, falha de LLM, revisão, orçamento e cache |
+| `test_checkpoint.py` | 10 | Retomada fiel ao estado interno, registro e snapshots, inclusive em processos distintos |
 | `test_correcoes.py` | 16 | run_id único, falhas de transporte e de resposta, pausa e recuperação da LLM, alvo ambíguo, quórum, snapshots, cenário inválido |
 | `test_estresse.py` | 8 | Até 300 habitantes |
 | `test_bancada.py` | 3 | Métricas da bancada; retratos sem prever ação |
