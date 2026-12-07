@@ -5,14 +5,13 @@
 
 ## 1. Regra número 1: tudo fica na `main`
 
-- **Trabalhe sempre na branch `main`.** Não crie branches paralelas de longa duração. Elas já causaram divergência
-  entre o motor e a interface, e a unificação deu trabalho.
+- **Trabalhe diretamente na branch `main` por padrão.** Ela é a fonte de verdade do motor e da interface.
 - Antes de começar: `git checkout main && git pull origin main`.
 - Faça commits pequenos e frequentes e envie com `git push origin main`.
 - Se o push for recusado porque a `main` andou, rode `git pull --no-rebase origin main`, resolva os conflitos, rode
   os testes e envie de novo. **Nunca** use `git push --force` na `main`.
-- Se precisar de um experimento descartável, use uma branch local curta e faça o merge na `main` no mesmo dia.
-  Não deixe trabalho importante fora da `main`.
+- Use uma branch temporária somente se houver risco concreto de quebrar o motor ou outra parte essencial do
+  Genesis. Valide o incremento isolado, integre o commit aprovado à `main` e remova a branch temporária.
 - A branch antiga `ccr-79d9a420-n1tpqo` foi integrada e é só histórico. Não desenvolva nela.
 
 ## 2. Antes de cada commit
@@ -36,7 +35,7 @@ Mensagem de commit em português, no formato `tipo(área): o que mudou`. Exemplo
 
 O workflow [Genesis CI](https://github.com/Fomes1574/Treinamento-i.a/actions/workflows/genesis-ci.yml) executa a suíte completa a cada push na main, em pull requests para main e sob disparo manual (Run workflow). Utiliza runner padrão Linux, Python 3.11, Node 22, Playwright/Chromium e as dependências declaradas em pyproject.toml. Não usa Ollama, serviços de IA pagos, segredos, runners próprios ou a GPU do proprietário. As provas de desempenho de LLM local continuam separadas.
 
-Acompanhe o SHA exato testado e os logs em Actions; uma execução verde não valida commits posteriores. Não ignore falhas nem desabilite testes para obter verde. Antes de publicar mudanças no motor, preserve a regra de testar localmente quando possível. Se o ambiente de trabalho não tiver acesso ao checkout ou à execução local, valide em uma branch temporária de revisão com PR para main, mantenha a main intacta até o resultado verde e encerre a branch após integração; não crie linhas paralelas de desenvolvimento. A CI também verifica alterações diretas na main, mas não as bloqueia por si só. Não há proteção de branch configurada por este commit.
+Acompanhe o SHA exato testado e os logs em Actions; uma execução verde não valida commits posteriores. Não ignore falhas nem desabilite testes para obter verde. Antes de publicar mudanças no motor, preserve a regra de testar localmente quando possível. Para as mudanças de risco que justificam uma branch temporária, o PR para `main` permite executar a suíte remota quando a validação local for insuficiente. Integre o incremento após o resultado verde. A CI também verifica alterações diretas na main, mas não as bloqueia por si só. Não há proteção de branch configurada por este commit.
 
 ## 3. Mapa do repositório
 
