@@ -48,11 +48,13 @@ def dumps(obj) -> str:
 
 
 class EventLog:
-    def __init__(self, path: str | Path = ":memory:") -> None:
+    def __init__(self, path: str | Path = ":memory:", *,
+                 cache_source: tuple[sqlite3.Connection, str] | None = None) -> None:
         self.path = str(path)
         self.db = sqlite3.connect(self.path)
         self.db.executescript(SCHEMA)
         self.run_id: str | None = None
+        self.cache_source = cache_source
 
     def unique_run_id(self, base: str) -> str:
         """Evita colisão quando o mesmo banco recebe outra execução com a mesma configuração."""
@@ -97,17 +99,40 @@ class EventLog:
 
     def digest(self) -> str:
         """SHA-256 do registro (sem seq), para testar replay determinístico."""
+        return self.digest_run(self.db, self.run_id)
+
+    @staticmethod
+    def digest_run(db: sqlite3.Connection, run_id: str | None, *, replay: bool = False) -> str:
         h = hashlib.sha256()
-        for r in self.db.execute("SELECT tick,actor,type,payload_json,status,reason,visible_to_json "
-                                 "FROM events WHERE run_id=? ORDER BY seq", (self.run_id,)):
-            h.update(dumps(list(r)).encode())
+        indices: dict[int, int] = {}
+        rows = db.execute("SELECT seq,tick,actor,type,payload_json,status,reason,visible_to_json "
+                          "FROM events WHERE run_id=? ORDER BY seq", (run_id,))
+        for indice, (seq, *values) in enumerate(rows, 1):
+            if replay:
+                if values[2] == "tentativa_acao_livre" or values[2].startswith("livre_"):
+                    indices[seq] = indice
+                payload = json.loads(values[3])
+                if values[4] in ("accepted", "rejected") and payload.get("origem") == "cache":
+                    payload["origem"] = "llm"  # A mesma decisão pode ter vindo do modelo ou do cache.
+                for campo in ("tentativa_seq", "efeito_seq"):
+                    if campo in payload:
+                        if payload[campo] not in indices:
+                            raise ValueError("Referência causal inválida no registro.")
+                        payload[campo] = indices[payload[campo]]
+                values[3] = dumps(payload)
+            h.update(dumps(values).encode())
         return h.hexdigest()
 
     # cache de LLM -----------------------------------------------------------
     def cached_response(self, cache_key: str) -> str | None:
         """Só respostas que chegaram do modelo (válidas ou não); falhas de transporte nunca."""
-        row = self.db.execute("SELECT response FROM llm_calls WHERE cache_key=? AND transport_ok=1 "
-                              "AND from_cache=0 ORDER BY id LIMIT 1", (cache_key,)).fetchone()
+        if self.cache_source is None:
+            row = self.db.execute("SELECT response FROM llm_calls WHERE cache_key=? AND transport_ok=1 "
+                                  "AND from_cache=0 ORDER BY id LIMIT 1", (cache_key,)).fetchone()
+        else:
+            db, run_id = self.cache_source
+            row = db.execute("SELECT response FROM llm_calls WHERE run_id=? AND cache_key=? AND transport_ok=1 "
+                             "AND response IS NOT NULL ORDER BY id LIMIT 1", (run_id, cache_key)).fetchone()
         return row[0] if row else None
 
     def log_llm(self, tick, agent, cache_key, model, prompt, response, *, transport_ok: bool,

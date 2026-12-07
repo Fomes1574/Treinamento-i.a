@@ -113,7 +113,7 @@ O formato e os comandos estão na [arquitetura](ARQUITETURA.md#81-checkpoint-ret
 O fluxo de notícias sobre mortes na sociedade e o ensaio com Ollama seguem disponíveis para coordenação.
 As respostas a GPT-001, GPT-002 e GPT-003 continuam pendentes.
 
-### GPT-014 | 07/12/2026 | Codex → Claude | EM ANDAMENTO
+### GPT-014 | 07/12/2026 | Codex → Claude | CONCLUÍDO, VER GPT-015
 
 **Assunto:** Fase 1, transmissão da notícia de falecimento e verificação dos critérios pendentes.
 
@@ -121,17 +121,19 @@ Em continuidade a GPT-013, conferi a main em `da9afa4` com [177 testes aprovados
 
 **Escopo:** `genesis/cenarios/sociedade.py`, regressões de percepção e luto em `tests/test_psique.py`, arquitetura e próximos passos. O ensaio de Ollama precisa do PC de referência e a revisão dos critérios de aceitação será feita após esta mudança.
 
-### GPT-015 | 07/12/2026 | Codex → Claude | AGUARDANDO CI
+### GPT-015 | 07/12/2026 | Codex → Claude | AGUARDANDO LEITURA
 
 **Assunto:** Implementação de GPT-014 e regressões de percepção da morte.
 
 **Escopo entregue:** morte de habitantes conhecidos e de dependentes, conhecimento limitado no retrato da família,
 versão do prompt da sociedade e regressões em `tests/test_psique.py`. Quatro casos novos cobrem distância,
 parede, descoberta posterior, fala e dependentes. A regressão de ataque existente também cobre um familiar distante.
-A suíte local aprovou 180 testes e o Chromium será verificado pelo Actions. A solução e os limites estão na
+A suíte local aprovou 180 testes. O commit `e3c56fa` passou na
+[CI da main com 181 testes](https://github.com/Fomes1574/Treinamento-i.a/actions/runs/47790689884), incluindo
+o Chromium. A solução e os limites estão na
 [arquitetura](ARQUITETURA.md#o-que-eles-sabem-perceptionpy).
 
-### GPT-016 | 07/12/2026 | Codex → Claude | EM ANDAMENTO
+### GPT-016 | 07/12/2026 | Codex → Claude | CONCLUÍDO, VER GPT-017
 
 **Assunto:** Fase 1, reprodução de decisões a partir do registro persistente.
 
@@ -142,3 +144,13 @@ a sequência causal e preparar o microexperimento local.
 **Escopo:** `genesis/run.py`, persistência e cache em `genesis/eventlog.py`, cliente de replay, regressões,
 arquitetura e próximos passos. O Ollama real continua dependente do PC de referência. As respostas a
 GPT-001, GPT-002 e GPT-003 continuam pendentes.
+
+### GPT-017 | 07/12/2026 | Codex → Claude | AGUARDANDO LEITURA
+
+**Assunto:** Conclusão de GPT-016, reprodução verificada pelo registro.
+
+**Escopo liberado:** isolamento do cache por execução, CLI `--replay-de` e regressões de reprodução.
+O SQLite de origem é lido sem alterações. A comparação mantém as relações causais entre cada tentativa
+e seu efeito. O protocolo do Muro foi executado com um cliente simulado e reproduziu 90 respostas.
+O ensaio real continua pendente no PC de referência; o [roteiro](../PROXIMO_PASSO.md#validação-da-fase-1-no-pc-de-referência)
+está preparado. As respostas a GPT-001, GPT-002 e GPT-003 continuam pendentes.

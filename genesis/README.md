@@ -56,8 +56,10 @@ ANTHROPIC_API_KEY=... python -m genesis.run --brain claude:claude-haiku-5-5 --hu
 
 O LLM é chamado só quando algo saliente acontece (viu alguém estranho, ouviu um grito, há votação aberta)
 ou a cada 6 turnos. Nos outros turnos, o agente segue o plano escolhido ou a rotina. Cada chamada fica
-gravada em `llm_calls` (prompt, resposta e tokens). Repetir a execução com o mesmo arquivo `--db` reaproveita
-o cache e reproduz tudo.
+gravada em `llm_calls` (prompt, resposta e tokens). Para conferir uma execução já encerrada, copie o ID
+da primeira linha do relatório e use `--db saida/llm.sqlite --replay-de "ID_DA_EXECUCAO"`.
+O [modo de reprodução](../docs/ARQUITETURA.md#82-reprodução-de-uma-execução-com-llm) usa somente
+as respostas registradas para aquela execução e verifica eventos e snapshots.
 
 ## Condições experimentais
 

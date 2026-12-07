@@ -13,15 +13,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
+import sys
 from contextlib import closing
 from pathlib import Path
 
 from . import checkpoint
-from .brains.llm import LLMBrain, make_client
+from .brains.llm import LLMBrain, ReplayClient, make_client
 from .brains.mock import MockBrain
 from .config import Scenario
 from .engine import Simulation
-from .eventlog import EventLog
+from .eventlog import SCHEMA_VERSION, EventLog
 from .metrics import report_markdown
 
 
@@ -81,6 +83,51 @@ def listar() -> str:
     return "\n".join(lines)
 
 
+def reproduzir(args) -> None:
+    """Reexecuta o motor com as respostas de um registro encerrado, aberto só para leitura."""
+    path = Path(args.db).resolve()
+    run_id = args.replay_de
+    try:
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as source:
+            source.execute("PRAGMA trusted_schema=OFF")
+            source.execute("BEGIN")
+            row = source.execute("SELECT brain, scenario_json, schema_version FROM runs WHERE run_id=?",
+                                 (run_id,)).fetchone()
+            if row is None or not isinstance(row[0], str) or not row[0].startswith("llm:") or row[2] != SCHEMA_VERSION:
+                raise ValueError("Selecione uma execução de LLM com formato de registro compatível.")
+            fins = source.execute("SELECT tick FROM events WHERE run_id=? AND type='fim'", (run_id,)).fetchall()
+            if len(fins) != 1:
+                raise ValueError("O registro não está encerrado com um único evento final.")
+            if source.execute("SELECT 1 FROM llm_calls WHERE run_id=? AND transport_ok=0 LIMIT 1",
+                              (run_id,)).fetchone():
+                raise ValueError("A execução contém falhas de transporte sem resposta para reproduzir.")
+            chamada = source.execute("SELECT params_json FROM llm_calls WHERE run_id=? AND agent!='arbitro' "
+                                     "ORDER BY id LIMIT 1", (run_id,)).fetchone()
+            temperatura = json.loads(chamada[0]).get("temperature") if chamada else None
+            cfg = Scenario(**json.loads(row[1]))
+            cfg.validate()
+            fim = fins[0][0]
+            if type(fim) is not int or fim < 0:
+                raise ValueError("O registro tem um turno final inválido.")
+            log = EventLog(cache_source=(source, run_id))
+            with closing(log.db):
+                brain = LLMBrain(ReplayClient(), log, cfg.seed, every=cfg.llm_every, salience=cfg.llm_salience,
+                                 model_tag=row[0].removeprefix("llm:"), temperature=temperatura,
+                                 enquadramento=not args.sem_enquadramento, reflexao_dias=args.reflexao_dias)
+                sim = Simulation(cfg, brain, log, run_id=run_id, arbitro=make_arbitro(args.arbitro, brain, log))
+                sim.run(ticks=fim)
+                esperado = EventLog.digest_run(source, run_id, replay=True)
+                if EventLog.digest_run(log.db, run_id, replay=True) != esperado:
+                    raise ValueError("Os eventos da reprodução divergiram do registro original.")
+                quadros = "SELECT tick, state_json FROM snapshots WHERE run_id=? ORDER BY tick"
+                if log.db.execute(quadros, (run_id,)).fetchall() != source.execute(quadros, (run_id,)).fetchall():
+                    raise ValueError("Os snapshots da reprodução divergiram do registro original.")
+                print(f"Reprodução verificada para {run_id}. SHA-256 dos eventos: {esperado}", file=sys.stderr)
+                relatar(args, sim)
+    except (sqlite3.Error, LookupError) as exc:
+        raise ValueError(f"Falha ao reproduzir {run_id}: {exc}") from exc
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description="Genesis: universos sociais simulados")
     ap.add_argument("--listar", action="store_true", help="lista cenários, variantes e parâmetros")
@@ -98,6 +145,7 @@ def main(argv=None) -> None:
     modo = ap.add_mutually_exclusive_group()
     modo.add_argument("--pausar-no-turno", type=int, metavar="N", help="pausar após N turnos completos")
     modo.add_argument("--retomar", metavar="CHECKPOINT", help="continuar o Surto com mock a partir de um checkpoint")
+    modo.add_argument("--replay-de", metavar="ID", help="reproduzir uma execução LLM do SQLite fornecido em --db")
     ap.add_argument("--checkpoint", metavar="ARQUIVO", help="novo SQLite para guardar a execução pausada")
     ap.add_argument("--report", default=None, help="salvar o relatório em Markdown")
     ap.add_argument("--quieto", action="store_true", help="não mostrar progresso")
@@ -112,9 +160,16 @@ def main(argv=None) -> None:
         return
     if (args.pausar_no_turno is None) != (args.checkpoint is None):
         ap.error("--pausar-no-turno e --checkpoint devem ser usados juntos")
+    opts = ("cenario", "variante", "condition", "param", "seed", "humans", "ticks", "brain")
+    if args.replay_de:
+        if not args.db or not Path(args.db).is_file():
+            ap.error("--replay-de exige um arquivo SQLite existente em --db")
+        if any(getattr(args, opt) != ap.get_default(opt) for opt in opts):
+            ap.error("--replay-de usa a configuração de cenário e modelo registrada no SQLite")
+        if args.report and Path(args.report).exists() and Path(args.report).samefile(args.db):
+            ap.error("--report deve apontar para outro arquivo")
     if args.retomar:
-        opts = ("cenario", "variante", "condition", "param", "seed", "humans", "ticks", "brain", "arbitro",
-                "sem_enquadramento", "reflexao_dias")
+        opts += ("arbitro", "sem_enquadramento", "reflexao_dias")
         if any(getattr(args, opt) != ap.get_default(opt) for opt in opts):
             ap.error("--retomar usa as configurações salvas no checkpoint")
         if args.report and Path(args.report).resolve() == Path(args.retomar).resolve():
@@ -125,6 +180,9 @@ def main(argv=None) -> None:
         if Path(args.checkpoint).exists() or (args.db and Path(args.checkpoint).resolve() == Path(args.db).resolve()):
             ap.error("--checkpoint precisa apontar para um arquivo novo, separado de --db")
     try:
+        if args.replay_de:
+            reproduzir(args)
+            return
         sim = checkpoint.abrir(args.retomar, args.db) if args.retomar else build(args)
         with closing(sim.log.db):
             executar(args, sim)
@@ -148,7 +206,6 @@ def executar(args, sim: Simulation) -> None:
     elif args.brain == "mock" or args.quieto:
         sim.run(ticks=sim.cfg.ticks - sim.tick)
     else:                                   # LLM: mostra progresso (cada turno pode levar segundos)
-        import sys
         import time
         t0, total = time.time(), sim.cfg.ticks
 
@@ -161,6 +218,10 @@ def executar(args, sim: Simulation) -> None:
                   f"faltam ~{eta / 60:.0f} min   ", end="", file=sys.stderr, flush=True)
         sim.run(ao_turno=progresso)
         print(file=sys.stderr)
+    relatar(args, sim)
+
+
+def relatar(args, sim: Simulation) -> None:
     if args.json:
         from .metrics import summarize
         print(json.dumps(summarize(sim.log), ensure_ascii=False, indent=2, default=str))

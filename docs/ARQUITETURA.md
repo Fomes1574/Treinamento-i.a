@@ -154,9 +154,10 @@ O cérebro `llm` (`brains/llm.py`) funciona assim:
   sentir.
 - **Reflexão:** a cada `--reflexao-dias` (padrão 7), com deslocamento por pessoa, o modelo relê até 25
   lembranças e escreve até 3 conclusões, que voltam como lembranças "pensei".
-- **Reprodutibilidade:** cada chamada vai para `llm_calls` com prompt, resposta, tokens, latência e parâmetros.
-  A chave do cache é o hash de (parâmetros, prompt). Repetir com o mesmo `--db` reaproveita as respostas;
-  `replay` exige que todas existam.
+- **Reprodutibilidade:** as chamadas registradas em `llm_calls` guardam prompt, resposta e parâmetros, com
+  tokens e latência quando disponíveis. A chave do cache é o hash de (parâmetros, prompt).
+  A [reprodução por execução](#82-reprodução-de-uma-execução-com-llm) verifica o histórico a partir
+  dessas respostas.
 - **Versões de prompt:** `PROMPT_VERSION = 4` (surto), `PROMPT_VERSION_GERAL = 5`, `REFLEXAO_VERSION = 1`.
   Mudou um texto de prompt? Suba a versão.
 
@@ -234,8 +235,22 @@ python -m genesis.run --retomar saida/pausa.sqlite --db saida/retomada.sqlite
 A pausa deixa o registro aberto. A retomada usa a duração e os parâmetros salvos, preserva o histórico e
 grava o evento final ao encerrar. O arquivo de pausa é publicado inteiro em um caminho novo, em volume
 com suporte a hard links, como NTFS. A retomada lê esse arquivo e pode gravar em um banco novo ou continuar
-em memória. O formato de replay do Studio segue independente. Outros cenários e os estados de LLM e cache
-ficam para incrementos posteriores.
+em memória. O formato de replay do Studio segue independente. A persistência dos estados de outros
+cenários e do cérebro LLM fica para incrementos posteriores.
+
+### 8.2. Reprodução de uma execução com LLM
+
+`python -m genesis.run --db saida/llm.sqlite --replay-de "ID_DA_EXECUCAO" --json` lê o SQLite de origem e
+reexecuta o motor em memória. O ID aparece na primeira linha do relatório original. O cenário, a semente,
+o modelo, a temperatura e a duração vêm do registro. Use as mesmas opções do original para o árbitro,
+o enquadramento e a frequência da reflexão. Uma mudança de regras ou de prompt pode invalidar um cache.
+
+Decisão, reflexão e árbitro consultam somente as respostas da execução escolhida. Respostas inválidas
+recebidas do modelo continuam reproduzindo a mesma falha de leitura. Uma resposta ausente ou uma falha de
+transporte sem resposta bloqueia a reprodução. O resultado é conferido por SHA-256 dos eventos e comparação
+de snapshots. O digest equipara `llm` a `cache` e compara as referências de tentativa e efeito pela
+posição dos eventos na execução, já que os números de sequência absolutos pertencem ao banco de origem.
+As métricas do relatório de reprodução indicam uso de cache.
 
 ## 9. Studio e contrato
 
@@ -260,7 +275,7 @@ Mede, sem rodar a sociedade inteira, se um modelo e um prompt fazem cada persona
 Métricas: espalhamento entre sombrias e boas, falso alarme no dia comum, moralização e a mudança da mãe comum entre
 o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md).
 
-## 11. Testes (`python -m pytest -q`: 181)
+## 11. Testes (`python -m pytest -q`: 188)
 
 | Arquivo | Testes | O que garante |
 |---|---|---|
@@ -271,6 +286,7 @@ o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md
 | `test_fisica.py` | 33 | Física, livre-arbítrio, triagem de ações livres, alvos e registro de tentativa e efeito |
 | `test_planejamento.py` | 10 | Etapas escolhidas, chegada, trabalho, obstáculos, falha de LLM, revisão, orçamento e cache |
 | `test_checkpoint.py` | 10 | Retomada fiel ao estado interno, registro e snapshots, inclusive em processos distintos |
+| `test_replay_llm.py` | 7 | CLI sem chamadas ao modelo, cache isolado por execução, eventos, vínculos causais, snapshots e erros de reprodução |
 | `test_correcoes.py` | 16 | run_id único, falhas de transporte e de resposta, pausa e recuperação da LLM, alvo ambíguo, quórum, snapshots, cenário inválido |
 | `test_estresse.py` | 8 | Até 300 habitantes |
 | `test_bancada.py` | 3 | Métricas da bancada; retratos sem prever ação |

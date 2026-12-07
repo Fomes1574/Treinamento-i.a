@@ -31,7 +31,7 @@
 | Mock com livre-arbítrio: emoções, contágio, luto com reação sorteada, traços como peso de probabilidade | Pronto |
 | Bancada de fidelidade (`python -m genesis.bancada`) | Pronta; **nunca rodou com modelo real** |
 | Studio: Observatório com a arte do Blender, replays e modo ao vivo (`python -m genesis.serve`) | Pronto |
-| Testes automatizados | [Suíte e cobertura](docs/ARQUITETURA.md#11-testes-python--m-pytest--q-181) |
+| Testes automatizados | [Suíte e cobertura](docs/ARQUITETURA.md#11-testes-python--m-pytest--q-188) |
 
 ## 3. O que já foi executado com IA de verdade
 
@@ -116,9 +116,34 @@ O sexto incremento vincula a descoberta de mortes à percepção. Parentes e ami
 um relato por fala ou grito. A causa da morte fica fora da lembrança de quem encontra o corpo depois.
 O retrato e a vivência dos pais preservam suas informações sobre os filhos enquanto estão fora de casa.
 O prompt dos cenários de sociedade agora utiliza a versão 5. Veja a [arquitetura](docs/ARQUITETURA.md#o-que-eles-sabem-perceptionpy).
+O commit `e3c56fa` passou nos [181 testes da main](https://github.com/Fomes1574/Treinamento-i.a/actions/runs/47790689884),
+incluindo o Studio em Chromium.
 
-A revisão seguinte cobre a reprodução de decisões em cache pela linha de comando e os critérios da
-Fase 1. Checkpoints de outros cenários e o ensaio com planos no Ollama real seguem pendentes.
+O sétimo incremento reproduz decisões, reflexões e atuação do árbitro a partir de uma execução
+identificada no SQLite. O motor reconstitui a execução em memória e confere os eventos, as relações de
+tentativa e efeito e os snapshots. Os testes usam um cliente simulado e incluem respostas inválidas e
+ausentes, falhas de transporte e divergências de registro.
+
+O protocolo do Muro foi executado com cliente simulado, 8 habitantes e 20 turnos. A reprodução recuperou
+90 respostas do SQLite e verificou os eventos e snapshots. A execução registrou 54 transições de plano,
+19 tentativas de ação livre com 19 resoluções ligadas a elas e 13 reflexões. Esses números verificam o
+protocolo e servem para distinguir a validação do motor da medição de um modelo real.
+
+#### Validação da Fase 1 no PC de referência
+
+Quando o Ollama estiver disponível, use uma rodada pequena do Muro com o modelo já ensaiado no PC.
+Rode na mesma versão do Genesis, com um SQLite novo para medir chamadas reais:
+
+```powershell
+python -m genesis.run --cenario muro --variante fechados --seed 2 --humans 8 --ticks 20 --brain ollama:qwen3.5:4b --arbitro llm --db saida/fase1_muro_s2.sqlite --report saida/fase1_muro_s2.md
+python -m genesis.run --db saida/fase1_muro_s2.sqlite --replay-de "s2-muro-fechados-llm:ollama:qwen3.5:4b" --arbitro llm --json
+```
+
+Se o arquivo de saída já tiver uma execução, copie o ID exato da primeira linha do relatório.
+Registre contagem de chamadas, validade das respostas, latência, decisões de plano e motivos de rejeição.
+Confira os vínculos entre tentativas e efeitos e o digest da reprodução. Se a rodada não produzir um
+plano ou uma ação livre relevante, o resultado ainda não mede aquela capacidade no modelo real.
+Checkpoints de outros cenários, ações compostas e a comparação de modelos permanecem no roadmap.
 
 ### 4.1. Rodar a bancada no PC do usuário
 
