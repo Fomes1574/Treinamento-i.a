@@ -88,8 +88,15 @@ ação imediata e até três etapas futuras. O motor confirma o avanço de cada 
 o plano, e o habitante pode retomar, abandonar ou substituir a sequência. O registro privado guarda o progresso.
 A mudança do prompt exige um novo cache de decisões. Respostas que trazem só a ação do turno continuam válidas.
 
-O próximo incremento é reproduzir a concorrência entre criação, avanço e leitura de simulações no servidor.
-Também seguem pendentes checkpoints retomáveis, replay exato e um ensaio com planos no Ollama real.
+O commit `8f07ce9` passou na [CI do PR #3](https://github.com/Fomes1574/Treinamento-i.a/actions/runs/47734412395)
+com 163 testes, incluindo o Studio em Chromium. A suíte local passou 162 testes sem navegador. Dez testes
+novos cobrem etapas, origem da decisão, pausas, replanejamento e reprodução a partir do cache. Os hashes do
+mock no surto (sementes 1002 e 7) e no muro fechado (semente 2, 40 turnos) ficaram iguais aos da base.
+
+O próximo incremento é corrigir a concorrência no servidor e testar criação, avanço e leitura de uma sessão.
+Foi reproduzido na base `b4a5f21` que criar a simulação em uma thread e avançá-la em outra pode causar erro
+de afinidade da conexão SQLite. Também seguem pendentes checkpoints retomáveis, replay exato e um ensaio
+com planos no Ollama real.
 
 ### 4.1. Rodar a bancada no PC do usuário
 
