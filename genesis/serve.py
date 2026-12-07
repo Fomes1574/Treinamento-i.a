@@ -12,13 +12,15 @@ Serve a pasta studio/ e uma API mínima de orquestração:
   POST /api/sim/passo  {"n":1}         -> quadros novos, eventos novos, leis, lembranças
   GET  /api/sim/estado
 
-O motor roda numa thread separada do navegador; a interface nunca altera o mundo.
+Uma thread de trabalho do servidor é dona do motor e da conexão SQLite.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import threading
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -39,12 +41,39 @@ MAX_TICKS = 4320      # 30 dias no surto (10 min/turno) ou ~11 anos nos cenário
 
 class Session:
     def __init__(self) -> None:
-        self.lock = threading.Lock()
-        self.sim: Simulation | None = None
-        self.last_seq = 0
-        self.error: str | None = None
+        self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="genesis-sim")
+        self._lock = threading.Lock()
+        self._closed = False
+        self._sim: Simulation | None = None
+        self._last_seq = 0
+
+    def _execute(self, action, *args) -> dict:
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("sessão encerrada")
+            future = self._worker.submit(action, *args)
+        return future.result()
+
+    def close(self) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            cleanup = self._worker.submit(self._close_simulation)
+        try:
+            cleanup.result()
+        finally:
+            self._worker.shutdown()
+
+    def _close_simulation(self) -> None:
+        if self._sim is not None:
+            self._sim.log.db.close()
+            self._sim = None
 
     def new(self, cfg: dict) -> dict:
+        return self._execute(self._new, cfg)
+
+    def _new(self, cfg: dict) -> dict:
         seed = int(cfg.get("semente", 1000))
         cenario = str(cfg.get("cenario", "surto"))
         cond = cfg.get("variante") or cfg.get("condicao") or None
@@ -60,50 +89,68 @@ class Session:
         sc.validate()
         if not 1 <= sc.ticks <= MAX_TICKS:
             raise ValueError(f"turnos deve estar entre 1 e {MAX_TICKS}")
-        log = EventLog()
+
         brain_spec = str(cfg.get("cerebro", "mock"))
-        brain = MockBrain(seed) if brain_spec == "mock" else LLMBrain(make_client(brain_spec), log, seed,
-                                                                     every=sc.llm_every, model_tag=brain_spec)
-        with self.lock:
+        log = EventLog()
+        try:
             from .run import make_arbitro
-            self.sim = Simulation(sc, brain, log, arbitro=make_arbitro("auto", brain, log))
-            self.last_seq = 0
-            self.error = None
-            data = header(self.sim)
-            data["frames"] = [frame(self.sim)]
-            data.update(self._delta())
-            return data
+            brain = MockBrain(seed) if brain_spec == "mock" else LLMBrain(
+                make_client(brain_spec), log, seed, every=sc.llm_every, model_tag=brain_spec,
+            )
+            sim = Simulation(sc, brain, log, arbitro=make_arbitro("auto", brain, log))
+            # O cabeçalho contém referências aos traços e parâmetros do motor.
+            data = deepcopy(header(sim))
+            data["frames"] = [frame(sim)]
+            delta, last_seq = self._delta(sim, 0)
+            data.update(delta)
+            self._close_simulation()
+        except Exception:
+            log.db.close()
+            raise
+        self._sim, self._last_seq = sim, last_seq
+        return data
 
-    def _delta(self) -> dict:
-        sim = self.sim
-        ev = events_for_ui(sim, self.last_seq)
+    @staticmethod
+    def _delta(sim: Simulation, last_seq: int) -> tuple[dict, int]:
+        ev = events_for_ui(sim, last_seq)
         row = sim.log.db.execute("SELECT MAX(seq) FROM events WHERE run_id=?", (sim.run_id,)).fetchone()
-        self.last_seq = row[0] or self.last_seq
-        return {"eventos": ev, "leis": institutions(sim.log), "lembrancas": memories_for_ui(sim),
-                "marcos": milestones(sim.log) if sim.cfg.cenario == "surto" else {}, "concluida": self.done()}
+        data = {"eventos": ev, "leis": institutions(sim.log), "lembrancas": memories_for_ui(sim),
+                "marcos": milestones(sim.log) if sim.cfg.cenario == "surto" else {}, "concluida": Session._done(sim)}
+        return data, row[0] or last_seq
 
-    def done(self) -> bool:
-        return (self.sim.tick >= self.sim.cfg.ticks or not self.sim.acting_humans()
-                or self.sim.cenario.deve_parar())
+    @staticmethod
+    def _done(sim: Simulation) -> bool:
+        return sim.tick >= sim.cfg.ticks or not sim.acting_humans() or sim.cenario.deve_parar()
+
+    def state(self) -> dict:
+        return self._execute(self._state)
+
+    def _state(self) -> dict:
+        sim = self._sim
+        if sim is None:
+            return {"ativa": False}
+        return {"ativa": True, "tick": sim.tick, "censo": sim.census(), "run_id": sim.run_id}
 
     def step(self, n: int) -> dict:
-        if self.sim is None:
+        return self._execute(self._step, n)
+
+    def _step(self, n: int) -> dict:
+        sim = self._sim
+        if sim is None:
             raise ValueError("nenhuma simulação criada")
         n = max(1, min(int(n), MAX_STEPS_PER_CALL))
-        with self.lock:
-            frames = []
-            for _ in range(n):
-                if self.done():
-                    break
-                self.sim.step()
-                frames.append(frame(self.sim))
-            out = {"frames": frames, **self._delta()}
-            if out["concluida"]:
-                out["resumo"] = summarize(self.sim.log)
-            return out
-
-
-SESSION = Session()
+        frames = []
+        for _ in range(n):
+            if self._done(sim):
+                break
+            sim.step()
+            frames.append(frame(sim))
+        delta, last_seq = self._delta(sim, self._last_seq)
+        out = {"frames": frames, **delta}
+        if out["concluida"]:
+            out["resumo"] = summarize(sim.log)
+        self._last_seq = last_seq
+        return out
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -140,42 +187,54 @@ class Handler(SimpleHTTPRequestHandler):
             from .cenarios import catalogo
             return self._json({"cenarios": catalogo()})
         if self.path == "/api/sim/estado":
-            sim = SESSION.sim
-            if sim is None:
-                return self._json({"ativa": False})
-            return self._json({"ativa": True, "tick": sim.tick, "censo": sim.census(), "run_id": sim.run_id})
+            return self._api(self.server.session.state)
         if self.path.startswith("/api/"):
             return self._json({"erro": "rota desconhecida"}, HTTPStatus.NOT_FOUND)
         return super().do_GET()
 
     def do_POST(self):
+        if self.path == "/api/sim/nova":
+            return self._api(lambda: self.server.session.new(self._body()))
+        if self.path == "/api/sim/passo":
+            return self._api(lambda: self.server.session.step(self._body().get("n", 1)))
+        return self._json({"erro": "rota desconhecida"}, HTTPStatus.NOT_FOUND)
+
+    def _api(self, action):
         try:
-            if self.path == "/api/sim/nova":
-                return self._json(SESSION.new(self._body()))
-            if self.path == "/api/sim/passo":
-                return self._json(SESSION.step(self._body().get("n", 1)))
-            return self._json({"erro": "rota desconhecida"}, HTTPStatus.NOT_FOUND)
+            data = action()
         except (ValueError, KeyError, json.JSONDecodeError) as e:
             return self._json({"erro": str(e)}, HTTPStatus.BAD_REQUEST)
         except Exception as e:  # erro do motor: visível na interface, nunca silencioso
-            SESSION.error = f"{type(e).__name__}: {e}"
-            return self._json({"erro": SESSION.error}, HTTPStatus.INTERNAL_SERVER_ERROR)
+            return self._json({"erro": f"{type(e).__name__}: {e}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+        return self._json(data)
 
 
-def make_server(port: int = 8765) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)   # nunca 0.0.0.0
+class GenesisServer(ThreadingHTTPServer):
+    def __init__(self, port: int):
+        self.session = Session()
+        super().__init__(("127.0.0.1", port), Handler)   # nunca 0.0.0.0
+
+    def server_close(self):
+        try:
+            super().server_close()
+        finally:
+            self.session.close()
+
+
+def make_server(port: int = 8765) -> GenesisServer:
+    return GenesisServer(port)
 
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
     args = ap.parse_args(argv)
-    srv = make_server(args.port)
-    print(f"Genesis Studio em http://127.0.0.1:{args.port}/  (Ctrl+C para sair)")
-    try:
-        srv.serve_forever()
-    except KeyboardInterrupt:
-        pass
+    with make_server(args.port) as srv:
+        print(f"Genesis Studio em http://127.0.0.1:{args.port}/  (Ctrl+C para sair)")
+        try:
+            srv.serve_forever()
+        except KeyboardInterrupt:
+            pass
 
 
 if __name__ == "__main__":

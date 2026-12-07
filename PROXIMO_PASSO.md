@@ -31,7 +31,7 @@
 | Mock com livre-arbítrio: emoções, contágio, luto com reação sorteada, traços como peso de probabilidade | Pronto |
 | Bancada de fidelidade (`python -m genesis.bancada`) | Pronta; **nunca rodou com modelo real** |
 | Studio: Observatório com a arte do Blender, replays e modo ao vivo (`python -m genesis.serve`) | Pronto |
-| Testes automatizados | [Suíte e cobertura](docs/ARQUITETURA.md#11-testes-python--m-pytest--q-163) |
+| Testes automatizados | [Suíte e cobertura](docs/ARQUITETURA.md#11-testes-python--m-pytest--q-167) |
 
 ## 3. O que já foi executado com IA de verdade
 
@@ -93,10 +93,14 @@ com 163 testes, incluindo o Studio em Chromium. A suíte local passou 162 testes
 novos cobrem etapas, origem da decisão, pausas, replanejamento e reprodução a partir do cache. Os hashes do
 mock no surto (sementes 1002 e 7) e no muro fechado (semente 2, 40 turnos) ficaram iguais aos da base.
 
-O próximo incremento é corrigir a concorrência no servidor e testar criação, avanço e leitura de uma sessão.
-Foi reproduzido na base `b4a5f21` que criar a simulação em uma thread e avançá-la em outra pode causar erro
-de afinidade da conexão SQLite. Também seguem pendentes checkpoints retomáveis, replay exato e um ensaio
-com planos no Ollama real.
+O quarto incremento corrige a concorrência do servidor. Na base, criar a simulação numa thread e avançá-la em
+outra disparava um erro de afinidade do SQLite. Agora, cada servidor local possui sua sessão com uma única
+thread de trabalho para criação, avanço, leitura e fechamento. Cada lote contém quadros consecutivos e
+as leituras de estado acontecem entre lotes.
+
+O próximo incremento é a retomada de execução por checkpoint. Começar por um cenário com mock e comparar
+o estado e o digest do resultado retomado com os de uma execução contínua. O ensaio com planos no Ollama
+real segue pendente.
 
 ### 4.1. Rodar a bancada no PC do usuário
 

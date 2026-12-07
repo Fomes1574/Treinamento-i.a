@@ -215,7 +215,10 @@ Um cenário é uma subclasse de `Cenario` (`genesis/cenarios/base.py`) ou um arq
 
 - `export.py` grava o contrato `genesis-replay` v2 (resumo em [`GUIA_COLABORACAO_GPT.md`](GUIA_COLABORACAO_GPT.md),
   seção 6). Os traços novos entram em `pessoas[].tracos` sem quebrar a interface.
-- `serve.py` liga o Studio ao motor em 127.0.0.1: nova simulação, passo e estado.
+- `serve.py` liga o Studio ao motor em 127.0.0.1. Cada servidor tem sua própria sessão. Uma única thread
+  de trabalho cria a simulação e sua conexão SQLite, aplica os lotes de turnos e produz os retratos de estado.
+  As requisições HTTP podem chegar em paralelo. Cada comando da sessão é atendido por vez, então uma leitura
+  observa o estado entre lotes. A conexão é fechada pela thread dona após substituição ou encerramento da sessão.
 - A arte é gerada no Blender a partir do mapa do motor (`studio/blender/cidade_motor.py`). Veja
   [`studio/ARQUITETURA.md`](../studio/ARQUITETURA.md).
 
@@ -231,13 +234,13 @@ Mede, sem rodar a sociedade inteira, se um modelo e um prompt fazem cada persona
 Métricas: espalhamento entre sombrias e boas, falso alarme no dia comum, moralização e a mudança da mãe comum entre
 o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md).
 
-## 11. Testes (`python -m pytest -q`: 163)
+## 11. Testes (`python -m pytest -q`: 167)
 
 | Arquivo | Testes | O que garante |
 |---|---|---|
 | `test_cenarios.py` | 40 | Todos os cenários rodam e são determinísticos; conservação da comida; portões; meteoro; JSON; nada proibido nos prompts |
 | `test_psique.py` | 18 | Traços realistas; passado não é destino; retrato sem prescrição; família coerente; filhos; luto; órfãos; reflexão; liberdade (ataque, fim da própria vida, escolha da partilha, rotina não escolhe atos pelo LLM) |
-| `test_contrato_servidor.py` | 18 | Contrato do Studio e servidor local |
+| `test_contrato_servidor.py` | 22 | Contrato do Studio, requisições concorrentes, isolamento e ciclo de vida das sessões |
 | `test_invariantes.py` | 16 | Leis do surto: mortos não agem, registro append-only, determinismo, sem vazamento |
 | `test_fisica.py` | 33 | Física, livre-arbítrio, triagem de ações livres, alvos e registro de tentativa e efeito |
 | `test_planejamento.py` | 10 | Etapas escolhidas, chegada, trabalho, obstáculos, falha de LLM, revisão, orçamento e cache |

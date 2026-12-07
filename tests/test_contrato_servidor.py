@@ -8,9 +8,11 @@ Garante que a interface recebe sempre o mesmo formato e que o servidor:
 from __future__ import annotations
 
 import json
+import sqlite3
 import threading
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -98,13 +100,14 @@ def test_write_js_is_loadable(tmp_path, rec):
 # ------------------------------------------------------------------ servidor
 @pytest.fixture()
 def server():
-    serve.SESSION = serve.Session()
-    srv = serve.make_server(0)
-    th = threading.Thread(target=srv.serve_forever, daemon=True)
-    th.start()
-    yield f"http://127.0.0.1:{srv.server_address[1]}", srv
-    srv.shutdown()
-    srv.server_close()
+    with serve.make_server(0) as srv:
+        th = threading.Thread(target=srv.serve_forever, daemon=True)
+        th.start()
+        try:
+            yield f"http://127.0.0.1:{srv.server_address[1]}", srv
+        finally:
+            srv.shutdown()
+            th.join(timeout=5)
 
 
 def call(base, path, body=None, raw=None):
@@ -156,6 +159,87 @@ def test_full_session(server):
     assert total <= 41
     st, _, body = call(base, "/api/sim/estado")
     assert json.loads(body)["ativa"] is True
+
+
+def test_sessao_aceita_criacao_e_avanco_de_threads_distintas(server):
+    _, srv = server
+    inicial = srv.session.new({"semente": 9, "habitantes": 6, "turnos": 30})
+    with ThreadPoolExecutor(max_workers=1) as outra_thread:
+        dados = outra_thread.submit(srv.session.step, 3).result(timeout=15)
+
+    assert [f["t"] for f in dados["frames"]] == [1, 2, 3]
+    assert srv.session.state()["run_id"] == inicial["meta"]["run_id"]
+
+
+def test_avancos_http_concorrentes_e_estado_consistente(server):
+    base, _ = server
+    status, _, body = call(base, "/api/sim/nova", {"semente": 9, "habitantes": 6, "turnos": 30})
+    assert status == 200
+    run_id = json.loads(body)["meta"]["run_id"]
+    barreira = threading.Barrier(4, timeout=10)
+
+    def requisicao(path, dados=None):
+        barreira.wait()
+        status, _, body = call(base, path, dados)
+        assert status == 200, body
+        return json.loads(body)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        passos = [pool.submit(requisicao, "/api/sim/passo", {"n": 3}) for _ in range(3)]
+        estado = pool.submit(requisicao, "/api/sim/estado")
+        lotes = [f.result(timeout=20) for f in passos]
+        durante = estado.result(timeout=20)
+
+    assert sorted([f["t"] for f in lote["frames"]] for lote in lotes) == [
+        [1, 2, 3], [4, 5, 6], [7, 8, 9],
+    ]
+    assert durante["run_id"] == run_id and durante["tick"] in {0, 3, 6, 9}
+    status, _, body = call(base, "/api/sim/estado")
+    assert status == 200 and json.loads(body)["tick"] == 9
+
+
+def test_servidores_locais_tem_sessoes_independentes(server):
+    base, _ = server
+    with serve.make_server(0) as outro:
+        outro.session.new({"semente": 9, "habitantes": 6, "turnos": 30})
+        assert outro.session.state()["ativa"] is True
+        _, _, body = call(base, "/api/sim/estado")
+        assert json.loads(body) == {"ativa": False}
+
+
+def test_substituicao_e_falha_na_criacao_fecham_conexoes_na_thread_dona(monkeypatch):
+    abertas, fechadas = [], []
+    conectar = sqlite3.connect
+
+    class ConexaoObservada(sqlite3.Connection):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            abertas.append((self, threading.get_ident()))
+
+        def close(self):
+            super().close()
+            fechadas.append((self, threading.get_ident()))
+
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **kw: conectar(*a, **kw, factory=ConexaoObservada))
+
+    with serve.make_server(0) as srv:
+        sessao = srv.session
+        anterior = sessao.new({"semente": 9, "habitantes": 6, "turnos": 30})
+        sessao.step(2)
+        with pytest.raises(ValueError, match="cérebro desconhecido"):
+            sessao.new({"cerebro": "desconhecido:x"})
+        assert sessao.state()["tick"] == 2
+        assert sessao.state()["run_id"] == anterior["meta"]["run_id"]
+        assert fechadas == [abertas[1]]
+
+        nova = sessao.new({"semente": 10, "habitantes": 6, "turnos": 30})
+        assert sessao.state()["run_id"] == nova["meta"]["run_id"] != anterior["meta"]["run_id"]
+        assert [f["t"] for f in sessao.step(1)["frames"]] == [1]
+        assert fechadas == [abertas[1], abertas[0]]
+
+    assert fechadas == [abertas[1], abertas[0], abertas[2]]
+    assert len({thread for _, thread in abertas}) == 1
+    assert abertas[0][1] != threading.get_ident()
 
 
 @pytest.mark.parametrize("payload,frag", [
