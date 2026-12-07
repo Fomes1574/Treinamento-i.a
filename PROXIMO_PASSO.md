@@ -98,6 +98,11 @@ outra disparava um erro de afinidade do SQLite. Agora, cada servidor local possu
 thread de trabalho para criação, avanço, leitura e fechamento. Cada lote contém quadros consecutivos e
 as leituras de estado acontecem entre lotes.
 
+O commit `e6e105f` passou na [CI do PR #4](https://github.com/Fomes1574/Treinamento-i.a/actions/runs/47783883929)
+com 167 testes, incluindo o Studio em Chromium. Localmente, passaram 166 testes sem navegador. Quatro
+regressões cobrem threads distintas, requisições concorrentes, isolamento e fechamento na thread dona.
+Os dois testes de concorrência passaram em oito repetições.
+
 O próximo incremento é a retomada de execução por checkpoint. Começar por um cenário com mock e comparar
 o estado e o digest do resultado retomado com os de uma execução contínua. O ensaio com planos no Ollama
 real segue pendente.
