@@ -1,6 +1,0 @@
-__pycache__/
-*.pyc
-*.sqlite
-.pytest_cache/
-.env
-tests/visual/saida/

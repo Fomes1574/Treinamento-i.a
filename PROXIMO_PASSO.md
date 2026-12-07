@@ -78,6 +78,11 @@ e resolução separadamente e informa o efeito efetivo ao habitante e às testem
 na versão 2. Os testes usam clientes simulados. A avaliação de ironia implícita, linguagem composta e árbitro
 com Ollama real fica pendente.
 
+O commit `5bbb567` passou na [CI do PR #2](https://github.com/Fomes1574/Treinamento-i.a/actions/runs/47730486839)
+com 153 testes, incluindo o Studio em Chromium. Localmente, passaram 152 testes sem navegador. As sementes 1002
+e 7 do surto mantiveram os mesmos hashes do registro que a base. As 21 regressões novas cobrem interpretação,
+identificação de alvos, falhas físicas e o vínculo entre tentativa e efeito.
+
 O próximo incremento é o planejamento persistente. Começar por um objetivo escolhido pelo habitante, com passos
 ordenados, progresso, pausa e replanejamento a partir dos resultados do motor. O replay exato e os checkpoints
 retomáveis continuam pendentes.
