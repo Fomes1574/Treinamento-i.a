@@ -245,8 +245,7 @@ def retrato(sim, p) -> str:
             desaf.append(o.name)
         else:
             fam.append(f"{o.name} ({rel}, {idade_txt(o.age)})")
-    conj = [o for o, (t, _) in p.lacos.items() if t == "conjuge"]
-    filhos = [d for d in list(p.dependentes) + [d for c in conj for d in sim.people[c].dependentes] if d["vivo"]]
+    filhos = [d for _, d in filhos_conhecidos(sim, p)]
     fam += [f"{d['nome']} ({'filha' if d['genero'] == 'f' else 'filho'}, {idade_txt(d['idade'])})" for d in filhos]
     if fam:
         txt += " Sua família: " + ", ".join(fam) + "."
@@ -265,3 +264,9 @@ def filhos_de(sim, p) -> list[tuple[object, dict]]:
         if t == "conjuge" and oid in sim.people:
             out += [(sim.people[oid], d) for d in sim.people[oid].dependentes]
     return out
+
+
+def filhos_conhecidos(sim, p) -> list[tuple[object, dict]]:
+    """Filhos pelos quais a pessoa ainda se considera responsável."""
+    return [(responsavel, d) for responsavel, d in filhos_de(sim, p)
+            if p.pid not in d.get("obito_percebido_por", ())]

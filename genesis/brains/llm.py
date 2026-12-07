@@ -175,7 +175,7 @@ def make_client(spec: str):
 
 # ---------------------------------------------------------------- cérebro
 PROMPT_VERSION = 4          # surto
-PROMPT_VERSION_GERAL = 4    # demais cenários
+PROMPT_VERSION_GERAL = 5    # demais cenários
 REFLEXAO_VERSION = 1
 # O que a rotina (mock) pode fazer no lugar do modelo entre uma chamada e outra. Qualquer outro ato
 # (roubar, quebrar, dar, atacar, protestar...) é escolha da pessoa e por isso passa pelo modelo.

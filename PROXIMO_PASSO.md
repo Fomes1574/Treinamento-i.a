@@ -31,7 +31,7 @@
 | Mock com livre-arbítrio: emoções, contágio, luto com reação sorteada, traços como peso de probabilidade | Pronto |
 | Bancada de fidelidade (`python -m genesis.bancada`) | Pronta; **nunca rodou com modelo real** |
 | Studio: Observatório com a arte do Blender, replays e modo ao vivo (`python -m genesis.serve`) | Pronto |
-| Testes automatizados | [Suíte e cobertura](docs/ARQUITETURA.md#11-testes-python--m-pytest--q-177) |
+| Testes automatizados | [Suíte e cobertura](docs/ARQUITETURA.md#11-testes-python--m-pytest--q-181) |
 
 ## 3. O que já foi executado com IA de verdade
 
@@ -112,9 +112,13 @@ O commit `2b8fdaa` passou na [CI do PR #5](https://github.com/Fomes1574/Treiname
 com 177 testes, incluindo o Studio em Chromium. Localmente, 176 passaram. O teste visual local encontrou
 o executável do Chromium ausente, e o download foi bloqueado no ambiente.
 
-O próximo incremento investiga como a notícia de uma morte chega a parentes e amigos na sociedade. A
-regressão deve distinguir quem presenciou ou recebeu a informação de quem está distante. Checkpoints de
-outros cenários e o ensaio com planos no Ollama real seguem pendentes.
+O sexto incremento vincula a descoberta de mortes à percepção. Parentes e amigos ausentes podem ouvir
+um relato por fala ou grito. A causa da morte fica fora da lembrança de quem encontra o corpo depois.
+O retrato e a vivência dos pais preservam suas informações sobre os filhos enquanto estão fora de casa.
+O prompt dos cenários de sociedade agora utiliza a versão 5. Veja a [arquitetura](docs/ARQUITETURA.md#o-que-eles-sabem-perceptionpy).
+
+A revisão seguinte cobre a reprodução de decisões em cache pela linha de comando e os critérios da
+Fase 1. Checkpoints de outros cenários e o ensaio com planos no Ollama real seguem pendentes.
 
 ### 4.1. Rodar a bancada no PC do usuário
 

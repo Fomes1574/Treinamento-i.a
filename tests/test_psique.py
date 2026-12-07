@@ -9,6 +9,7 @@ from genesis.config import Scenario
 from genesis.engine import Simulation
 from genesis.eventlog import EventLog
 from genesis.brains.mock import MockBrain
+from genesis.intent import Intent
 from genesis.psique import PASSADO, TRACOS_NOVOS, filhos_de, retrato, sortear_passado, sortear_tracos
 
 
@@ -112,8 +113,9 @@ def test_luto_da_familia():
     sim = make(humans=40, ticks=0)
     p = next(q for q in sim.people.values() if any(t != "desafeto" for t, _ in q.lacos.values()))
     oid = next(o for o, (t, _) in p.lacos.items() if t != "desafeto")
-    sim.cenario.matar(p, "fome")
     o = sim.people[oid]
+    p.pos, o.pos = (0, 0), (1, 0)
+    sim.cenario.matar(p, "fome")
     assert o.perdas and o.perdas[-1][0] == p.name
     assert any(p.name in m.text and m.importance >= 8 for m in sim.memories[oid])
 
@@ -122,9 +124,96 @@ def test_luto_usa_o_parentesco_certo():
     sim = make(humans=40, ticks=0)
     mae = next(q for q in sim.people.values() if any(t == "filho" for t, _ in q.lacos.values()))
     filho = sim.people[next(o for o, (t, _) in mae.lacos.items() if t == "filho")]
+    mae.pos, filho.pos = (0, 0), (1, 0)
     sim.cenario.matar(filho, "ataque")
     rel = "minha filha" if filho.genero == "f" else "meu filho"
     assert any(m.text.startswith(f"{filho.name}, {rel}, morreu assassinad") for m in sim.memories[mae.pid])
+
+
+def test_familia_so_descobre_morte_ao_encontrar_corpo():
+    sim = make("sociedade", humans=2, ticks=0)
+    vitima, parente = sim.people.values()
+    vitima.pos, parente.pos = (0, 0), (47, 31)
+    parente.lacos[vitima.pid] = ("irmao", 0.9)
+    parente.known.add(vitima.pid)
+    assert not sim.cenario.matar(vitima, "fome")
+    obs = sim.perceive(parente)
+    assert not parente.perdas and obs.status["perdas_recentes"] == 0
+    assert not any("morreu" in m.text for m in obs.memories)
+
+    sim.tick = 1
+    parente.pos = (1, 0)
+    obs = sim.perceive(parente)
+    assert obs.status["perdas_recentes"] == 1
+    assert parente.perdas[0][2] == 1
+    assert any("encontrei" in m.text and vitima.name in m.text for m in obs.memories)
+    assert not any("morreu de fome" in m.text for m in obs.memories)
+    sim.perceive(parente)
+    assert len(parente.perdas) == 1
+    assert sim.log.events("morte_percebida")[-1]["visible_to"] == [parente.pid]
+
+
+def test_relato_de_morte_chega_por_fala_sem_virar_fato_confirmado():
+    sim = make("sociedade", humans=3, ticks=0)
+    vitima, testemunha, parente = sim.people.values()
+    vitima.pos, testemunha.pos, parente.pos = (0, 0), (1, 0), (47, 31)
+    parente.lacos[vitima.pid] = ("irmao", 0.9)
+    testemunha.known.add(vitima.pid)
+    assert sim.cenario.matar(vitima, "fome") == [testemunha.pid]
+    assert not sim.perceive(parente).heard
+
+    fala = Intent(acao="falar", texto=f"Eu vi {vitima.name} morrer.")
+    assert sim.apply(testemunha, fala)[3] == []
+    testemunha.pos = (46, 31)
+    ok, _, _, ouvintes = sim.apply(testemunha, fala)
+    assert ok and ouvintes == [parente.pid]
+    obs = sim.perceive(parente)
+    assert [h.text for h in obs.heard] == [fala.texto]
+    assert obs.status["perdas_recentes"] == 0
+    assert sim.log.events("morte")[0]["visible_to"] == [testemunha.pid]
+
+
+def test_parentesco_atras_de_parede_nao_da_acesso_a_morte():
+    sim = make("sociedade", humans=2, ticks=0)
+    vitima, parente = sim.people.values()
+    casa = sim.world.buildings[vitima.home]
+    vitima.pos = casa.interior()[0]
+    parente.pos = (casa.x0 - 1, vitima.pos[1])
+    parente.home = vitima.home
+    parente.lacos[vitima.pid] = ("irmao", 0.9)
+    assert not sim.world.line_of_sight(parente.pos, vitima.pos)
+    assert not sim.cenario.matar(vitima, "fome")
+    assert not parente.perdas
+
+
+def test_morte_de_crianca_so_chega_a_quem_esta_em_casa():
+    sim = make("sociedade", humans=3, ticks=0, params={"perda_saude_fome": 1.0})
+    cuidador, conjuge, amigo = sim.people.values()
+    casa = sim.world.buildings[cuidador.home]
+    cuidador.pos, conjuge.pos, amigo.pos = casa.interior()[0], (0, 0), (47, 31)
+    cuidador.lacos = {conjuge.pid: ("conjuge", 0.9), amigo.pid: ("amigo", 0.8)}
+    conjuge.lacos = {cuidador.pid: ("conjuge", 0.9)}
+    conjuge.home = cuidador.home
+    crianca = {"nome": "Nina", "idade": 4, "fome": 3, "saude": 0.5, "vivo": True, "genero": "f"}
+    cuidador.dependentes, conjuge.dependentes, amigo.dependentes = [crianca], [], []
+    for p in sim.people.values():
+        p.recursos["comida"] = 0
+    obs_antes = sim.perceive(conjuge)
+    retrato_antes = retrato(sim, conjuge)
+    sim.cenario.alimentar_filhos()
+    assert not crianca["vivo"] and cuidador.perdas
+    assert sim.log.events("morte_crianca")[0]["visible_to"] == [cuidador.pid]
+    obs = sim.perceive(conjuge)
+    assert obs.status == obs_antes.status and retrato(sim, conjuge) == retrato_antes
+    assert not conjuge.perdas
+    assert not any("Nina" in m.text for m in sim.memories[amigo.pid])
+
+    sim.tick = 1
+    conjuge.pos = casa.interior()[1]
+    assert sim.perceive(conjuge).status["perdas_recentes"] == 1
+    assert conjuge.perdas == [("Nina", "filha", 1)]
+    sim.perceive(conjuge)
+    assert len(conjuge.perdas) == 1
 
 
 def test_orfaos_passam_para_a_familia_ou_passam_fome():
@@ -205,6 +294,7 @@ def test_tirar_a_propria_vida_e_possivel_e_a_familia_sente():
     sim = make(humans=40, ticks=0)
     p = next(q for q in sim.people.values() if any(t in ("conjuge", "filho", "pai") for t, _ in q.lacos.values()))
     parente = next(o for o, (t, _) in p.lacos.items() if t in ("conjuge", "filho", "pai"))
+    p.pos, sim.people[parente].pos = (0, 0), (1, 0)
     ok, *_ = _acao_livre(sim, p, "não aguento mais e tiro a minha própria vida")
     assert ok and not p.alive_human and p.causa_morte == "propria"
     assert sim.cenario.contadores["mortes_proprias"] == 1
@@ -214,24 +304,17 @@ def test_tirar_a_propria_vida_e_possivel_e_a_familia_sente():
 def test_ataque_livre_pode_matar_e_gera_luto():
     sim = make(humans=40, ticks=0)
     sim.cfg.human_hurt_human_prob = 1.0
-    w = sim.world
-    for p in sorted(sim.acting_humans(), key=lambda q: q.pid):
-        perto = [q for q in sim.acting_humans() if q.pid != p.pid and w.adjacent_open(p.pos, q.pos) and q.lacos]
-        if perto:
-            alvo = perto[0]
-            break
-    else:
-        import pytest
-        pytest.skip("ninguém lado a lado nesta semente")
+    p, alvo, amado, distante, *_ = sim.people.values()
+    p.pos, alvo.pos, amado.pos, distante.pos = (0, 0), (1, 0), (2, 0), (47, 31)
+    amado.lacos[alvo.pid] = distante.lacos[alvo.pid] = ("irmao", 0.9)
+    p.known.add(alvo.pid)
     sim.perceive(p)
     nome = sim.label(p, alvo)
     ok, res, *_ = _acao_livre(sim, p, f"pego uma pedra e mato {nome}")
     assert ok and not alvo.alive_human and alvo.causa_morte == "ataque"
     assert sim.cenario.contadores["mortes_violentas"] == 1
-    amado = next((o for o in sim.people.values() if alvo.pid in o.lacos and o.alive_human
-                  and o.lacos[alvo.pid][0] != "desafeto"), None)
-    if amado:
-        assert any("assassinad" in m.text for m in sim.memories[amado.pid])
+    assert any("assassinad" in m.text for m in sim.memories[amado.pid])
+    assert not distante.perdas
 
 
 def test_adulto_escolhe_quanto_da_ao_filho():

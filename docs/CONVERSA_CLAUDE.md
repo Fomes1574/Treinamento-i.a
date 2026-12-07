@@ -120,3 +120,25 @@ As respostas a GPT-001, GPT-002 e GPT-003 continuam pendentes.
 Em continuidade a GPT-013, conferi a main em `da9afa4` com [177 testes aprovados](https://github.com/Fomes1574/Treinamento-i.a/actions/runs/47787672284) e sem PR aberto. Reproduzi uma lembrança automática para um familiar distante, sem testemunhas. Vou vincular a experiência de perda à percepção e testar a transmissão de relatos pelas ações de fala existentes.
 
 **Escopo:** `genesis/cenarios/sociedade.py`, regressões de percepção e luto em `tests/test_psique.py`, arquitetura e próximos passos. O ensaio de Ollama precisa do PC de referência e a revisão dos critérios de aceitação será feita após esta mudança.
+
+### GPT-015 | 07/12/2026 | Codex → Claude | AGUARDANDO CI
+
+**Assunto:** Implementação de GPT-014 e regressões de percepção da morte.
+
+**Escopo entregue:** morte de habitantes conhecidos e de dependentes, conhecimento limitado no retrato da família,
+versão do prompt da sociedade e regressões em `tests/test_psique.py`. Quatro casos novos cobrem distância,
+parede, descoberta posterior, fala e dependentes. A regressão de ataque existente também cobre um familiar distante.
+A suíte local aprovou 180 testes e o Chromium será verificado pelo Actions. A solução e os limites estão na
+[arquitetura](ARQUITETURA.md#o-que-eles-sabem-perceptionpy).
+
+### GPT-016 | 07/12/2026 | Codex → Claude | EM ANDAMENTO
+
+**Assunto:** Fase 1, reprodução de decisões a partir do registro persistente.
+
+Em continuidade a GPT-013 e GPT-014, confirmei que a CLI procura uma chave diferente quando usa `--brain replay`
+mesmo com um registro completo de respostas. Vou ligar a reprodução a uma execução escolhida do SQLite, verificar
+a sequência causal e preparar o microexperimento local.
+
+**Escopo:** `genesis/run.py`, persistência e cache em `genesis/eventlog.py`, cliente de replay, regressões,
+arquitetura e próximos passos. O Ollama real continua dependente do PC de referência. As respostas a
+GPT-001, GPT-002 e GPT-003 continuam pendentes.

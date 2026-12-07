@@ -103,6 +103,13 @@ recebe só o que perceberia e devolve uma **intenção** em JSON. O motor decide
   "zumbi" nem rótulos que entreguem a resposta (`FORBIDDEN_TERMS`, com teste).
 - **Memória:** cada fato vivido vira `Memory(tick, tipo, texto, importância)`. Por turno entram as mais relevantes
   por recência × importância: 5 no surto, 10 nos cenários de sociedade, sem repetir a mesma frase.
+- **Luto na sociedade:** parentes, amigos e desafetos precisam presenciar a morte ou encontrar o corpo visível.
+  Encontrar o corpo do conhecido informa a morte sem indicar a causa. Cada descoberta conta uma vez.
+  A fala e o grito entregam relatos a quem de fato ouviu, com a origem percebida. Um relato fica como
+  lembrança de fala, sem entrar na lista de perdas confirmadas.
+- **Dependentes fora do mapa:** a saúde imediata dos filhos é percebida em casa. Pais ausentes preservam
+  o retrato e a quantidade de filhos conhecidos. O luto surge em casa quando presenciam a morte ou descobrem
+  o corpo antes do enterro. Parentes e amigos podem comunicar o ocorrido pelos canais de conversa.
 - **Importâncias:**
 
   | Lembrança | Importância |
@@ -150,7 +157,7 @@ O cérebro `llm` (`brains/llm.py`) funciona assim:
 - **Reprodutibilidade:** cada chamada vai para `llm_calls` com prompt, resposta, tokens, latência e parâmetros.
   A chave do cache é o hash de (parâmetros, prompt). Repetir com o mesmo `--db` reaproveita as respostas;
   `replay` exige que todas existam.
-- **Versões de prompt:** `PROMPT_VERSION = 4` (surto), `PROMPT_VERSION_GERAL = 4`, `REFLEXAO_VERSION = 1`.
+- **Versões de prompt:** `PROMPT_VERSION = 4` (surto), `PROMPT_VERSION_GERAL = 5`, `REFLEXAO_VERSION = 1`.
   Mudou um texto de prompt? Suba a versão.
 
 ## 7. Cenários
@@ -253,12 +260,12 @@ Mede, sem rodar a sociedade inteira, se um modelo e um prompt fazem cada persona
 Métricas: espalhamento entre sombrias e boas, falso alarme no dia comum, moralização e a mudança da mãe comum entre
 o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md).
 
-## 11. Testes (`python -m pytest -q`: 177)
+## 11. Testes (`python -m pytest -q`: 181)
 
 | Arquivo | Testes | O que garante |
 |---|---|---|
 | `test_cenarios.py` | 40 | Todos os cenários rodam e são determinísticos; conservação da comida; portões; meteoro; JSON; nada proibido nos prompts |
-| `test_psique.py` | 18 | Traços realistas; passado não é destino; retrato sem prescrição; família coerente; filhos; luto; órfãos; reflexão; liberdade (ataque, fim da própria vida, escolha da partilha, rotina não escolhe atos pelo LLM) |
+| `test_psique.py` | 22 | Traços, retratos, família, cuidado, perda por percepção física, fala como relato, órfãos, reflexão e liberdade de escolha |
 | `test_contrato_servidor.py` | 22 | Contrato do Studio, requisições concorrentes, isolamento e ciclo de vida das sessões |
 | `test_invariantes.py` | 16 | Leis do surto: mortos não agem, registro append-only, determinismo, sem vazamento |
 | `test_fisica.py` | 33 | Física, livre-arbítrio, triagem de ações livres, alvos e registro de tentativa e efeito |
