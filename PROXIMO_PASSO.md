@@ -31,7 +31,7 @@
 | Mock com livre-arbítrio: emoções, contágio, luto com reação sorteada, traços como peso de probabilidade | Pronto |
 | Bancada de fidelidade (`python -m genesis.bancada`) | Pronta; **nunca rodou com modelo real** |
 | Studio: Observatório com a arte do Blender, replays e modo ao vivo (`python -m genesis.serve`) | Pronto |
-| Testes automatizados | [Suíte e cobertura](docs/ARQUITETURA.md#11-testes-python--m-pytest--q-153) |
+| Testes automatizados | [Suíte e cobertura](docs/ARQUITETURA.md#11-testes-python--m-pytest--q-163) |
 
 ## 3. O que já foi executado com IA de verdade
 
@@ -83,9 +83,13 @@ com 153 testes, incluindo o Studio em Chromium. Localmente, passaram 152 testes 
 e 7 do surto mantiveram os mesmos hashes do registro que a base. As 21 regressões novas cobrem interpretação,
 identificação de alvos, falhas físicas e o vínculo entre tentativa e efeito.
 
-O próximo incremento é o planejamento persistente. Começar por um objetivo escolhido pelo habitante, com passos
-ordenados, progresso, pausa e replanejamento a partir dos resultados do motor. O replay exato e os checkpoints
-retomáveis continuam pendentes.
+O terceiro incremento guarda planos por habitante durante a execução. O modelo pode escolher um objetivo, a
+ação imediata e até três etapas futuras. O motor confirma o avanço de cada etapa. Obstáculos e falhas suspendem
+o plano, e o habitante pode retomar, abandonar ou substituir a sequência. O registro privado guarda o progresso.
+A mudança do prompt exige um novo cache de decisões. Respostas que trazem só a ação do turno continuam válidas.
+
+O próximo incremento é reproduzir a concorrência entre criação, avanço e leitura de simulações no servidor.
+Também seguem pendentes checkpoints retomáveis, replay exato e um ensaio com planos no Ollama real.
 
 ### 4.1. Rodar a bancada no PC do usuário
 

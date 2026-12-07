@@ -17,10 +17,11 @@ import zlib
 
 from pydantic import ValidationError
 
-from ..intent import Intent, intent_json_schema
+from ..intent import EstadoAcao, Intent, intent_json_schema
 from ..perception import Observation, render
 from . import Persona
 from .mock import MockBrain
+from .planejamento import DecisaoLLM, INSTRUCAO_PLANO, Planejamento, esquema_decisao
 
 # Permite agir como a pessoa agiria, para o bem ou para o mal, sem empurrar para lado nenhum.
 # Não diz o que sentir sobre a situação; só tira o "modo assistente" do caminho. Medido em genesis/bancada.py.
@@ -173,8 +174,8 @@ def make_client(spec: str):
 
 
 # ---------------------------------------------------------------- cérebro
-PROMPT_VERSION = 3          # surto
-PROMPT_VERSION_GERAL = 3    # demais cenários
+PROMPT_VERSION = 4          # surto
+PROMPT_VERSION_GERAL = 4    # demais cenários
 REFLEXAO_VERSION = 1
 # O que a rotina (mock) pode fazer no lugar do modelo entre uma chamada e outra. Qualquer outro ato
 # (roubar, quebrar, dar, atacar, protestar...) é escolha da pessoa e por isso passa pelo modelo.
@@ -196,7 +197,7 @@ class LLMBrain:
     """Cognição em camadas com orçamento por agente.
 
     Origem de cada decisão (em `self.origin[pid]`, gravada pelo motor no evento):
-      llm | cache | plano | rotina | falha_transporte | falha_parse | aguardando_llm
+      llm | cache | plano | plano_pausado | rotina | falha_transporte | falha_parse | aguardando_llm
     """
 
     def __init__(self, client, log, seed: int, every: int = 6, salience: float = 0.6,
@@ -215,29 +216,30 @@ class LLMBrain:
         self.enquadramento = enquadramento
         self.reflexao_dias = reflexao_dias
         self.routine = MockBrain(seed)
-        self.plans: dict[str, Intent] = {}
+        self.planejamento = Planejamento(log)
+        self.rotas: dict[str, Intent] = {}
         self.last_danger: dict[str, float] = {}
         self.last_call: dict[str, int] = {}
         self.calls_today: dict[tuple[str, int], int] = {}
         self.origin: dict[str, str] = {}
         self.stats = {"llm": 0, "cache": 0, "falha_transporte": 0, "falha_parse": 0,
-                      "plano": 0, "rotina": 0, "aguardando_llm": 0}
+                      "plano": 0, "plano_pausado": 0, "rotina": 0, "aguardando_llm": 0}
 
     def system_prompt(self, persona: Persona, obs: Observation) -> tuple[str, dict, int]:
         quem = persona.describe() + ("\n" + ENQUADRAMENTO if self.enquadramento else "")
         if obs.cenario == "surto":
-            schema = intent_json_schema(obs.acoes or None)
-            return (SYSTEM_TEMPLATE.format(persona=quem, schema=json.dumps(schema, ensure_ascii=False)),
-                    schema, PROMPT_VERSION)
+            schema = esquema_decisao(obs.acoes or None)
+            system = SYSTEM_TEMPLATE.format(persona=quem, schema=json.dumps(schema, ensure_ascii=False))
+            return system + "\n" + INSTRUCAO_PLANO, schema, PROMPT_VERSION
         from ..intent import ACTION_HELP
         acoes = obs.acoes or list(ACTION_HELP)
-        schema = intent_json_schema(acoes)
+        schema = esquema_decisao(acoes)
         mundo = "Você vive numa cidade pequena. O que todos na cidade sabem aparece em \"O que todos sabem\"."
         system = SYSTEM_TEMPLATE_GERAL.format(
             persona=quem, mundo=mundo, duracao=duracao_turno(obs.turnos_por_dia),
             acoes="\n".join(f"- {ACTION_HELP.get(a, a)}" for a in acoes),
             schema=json.dumps(schema, ensure_ascii=False))
-        return system, schema, PROMPT_VERSION_GERAL
+        return system + "\n" + INSTRUCAO_PLANO, schema, PROMPT_VERSION_GERAL
 
     def _should_call(self, persona: Persona, obs: Observation) -> bool:
         pid, t = persona.pid, obs.tick
@@ -248,18 +250,22 @@ class LLMBrain:
             or any(not p.get("meu_voto") for p in obs.proposals) or "mordeu" in obs.last_result or bool(obs.news)
         if urgent:
             return True
-        if t - self.last_call.get(pid, -99) < self.min_gap:
+        ultima_chamada = self.last_call.get(pid)
+        if ultima_chamada is not None and t - ultima_chamada < self.min_gap:
             return False
+        plano = self.planejamento.planos.get(pid)
+        if plano and plano.pausa is not None:
+            return True
         offset = zlib.crc32(pid.encode()) % self.every
         return obs.salience >= self.salience or (t + offset) % self.every == 0
 
     def _between_calls(self, persona: Persona, obs: Observation, origin: str) -> Intent:
         self.origin[persona.pid] = origin
         self.stats[origin] += 1
-        plan = self.plans.get(persona.pid)
         if origin == "plano":
-            return plan.model_copy(update={"pensamento": "(seguindo o plano)",
-                                           "perigo": self.last_danger.get(persona.pid)})
+            plano = self.planejamento.planos.get(persona.pid)
+            etapa = plano.atual if plano else self.rotas[persona.pid]
+            return etapa.model_copy(update={"pensamento": "", "perigo": self.last_danger.get(persona.pid)})
         if obs.cenario != "surto":
             it = self.routine.decide(persona, obs)
         else:
@@ -277,9 +283,13 @@ class LLMBrain:
         if not self._should_call(persona, obs):
             if self.origin.get(pid) in ("falha_transporte", "falha_parse", "aguardando_llm"):
                 return self._wait_for_model(pid, "aguardando_llm")
-            plan = self.plans.get(pid)
-            recusado = any(k in obs.last_result for k in ("trancada", "não conhece", "Não há caminho", "não é possível"))
-            if plan and plan.acao == "ir_para" and obs.inside != plan.destino and not recusado:
+            plano = self.planejamento.planos.get(pid)
+            if plano:
+                if plano.pausa is not None:
+                    return self._wait_for_model(pid, "plano_pausado")
+                return self._between_calls(persona, obs, "plano")
+            rota = self.rotas.get(pid)
+            if rota and obs.inside != rota.destino:
                 return self._between_calls(persona, obs, "plano")
             it = self._between_calls(persona, obs, "rotina")
             if obs.cenario == "surto" or it.acao in ROTINA_PERMITIDA:
@@ -292,10 +302,10 @@ class LLMBrain:
                 return Intent(acao="esperar", pensamento="(sem decisão do modelo neste turno)",
                               perigo=self.last_danger.get(pid))
         system, schema, version = self.system_prompt(persona, obs)
-        prompt = render(obs, "")
+        prompt = self.planejamento.contexto(pid) + render(obs, "")
         seed = (self.seed * 1_000_003 + obs.tick * 131 + zlib.crc32(pid.encode())) % 2**31
         params = {"model": self.model_tag, "seed": seed, "temperature": self.temperature,
-                  "prompt_version": version, "schema_version": 1}
+                  "prompt_version": version, "schema_version": 2}
         key = hashlib.sha256(json.dumps([params, system, prompt], ensure_ascii=False).encode()).hexdigest()
         self.last_call[pid] = obs.tick
         day = obs.tick // max(1, obs.turnos_por_dia)
@@ -317,28 +327,43 @@ class LLMBrain:
         if error is not None:
             self.log.log_llm(obs.tick, pid, key, self.model_tag, full_prompt, None, transport_ok=False,
                              parsed_ok=False, error=error, params=params, latency_ms=latency)
+            self.planejamento.pausar(pid, obs.tick, "A decisão do habitante ficou indisponível.")
             return self._wait_for_model(pid, "falha_transporte")
         if text is None:
             text = ""  # resposta vazia é inválida, mas pode ser reproduzida pelo cache
         try:
-            intent = Intent.model_validate(extract_json(text))
-            ok = True
+            decisao = DecisaoLLM.model_validate(extract_json(text))
+            intent = Intent.model_validate(decisao.model_dump(exclude={"plano"}))
             if obs.acoes and intent.acao not in obs.acoes:
                 raise ValueError("ação fora deste mundo")
+            self.planejamento.validar(pid, decisao, intent, obs.acoes)
+            ok = True
         except (ValidationError, ValueError, json.JSONDecodeError, TypeError) as e:
             intent, ok, error = None, False, f"{type(e).__name__}"[:300]
         self.log.log_llm(obs.tick, pid, key, self.model_tag, full_prompt, text, transport_ok=True, parsed_ok=ok,
                          from_cache=from_cache, error=error, params=params, latency_ms=latency,
                          in_tok=in_tok, out_tok=out_tok)
         if not ok:
+            self.planejamento.pausar(pid, obs.tick, "A decisão do habitante ficou incompleta ou inválida.")
             return self._wait_for_model(pid, "falha_parse")
         origin = "cache" if from_cache else "llm"
         self.origin[pid] = origin
         self.stats[origin] += 1
         if intent.perigo is not None:
             self.last_danger[pid] = intent.perigo
-        self.plans[pid] = intent
+        self.planejamento.registrar_decisao(pid, obs.tick, decisao, intent)
+        if intent.acao == "ir_para" and pid not in self.planejamento.planos:
+            self.rotas[pid] = intent
+        else:
+            self.rotas.pop(pid, None)
         return intent
+
+    def receber_resultado(self, pid: str, tick: int, estado: EstadoAcao, texto: str) -> None:
+        self.planejamento.registrar_resultado(pid, tick, estado, texto)
+        if estado != "em_andamento" and self.origin.get(pid) not in (
+            "falha_transporte", "falha_parse", "aguardando_llm"
+        ):
+            self.rotas.pop(pid, None)
 
     # ------------------------------------------------------------ reflexão (Park et al., 2023)
     def deve_refletir(self, pid: str, tick: int, turnos_por_dia: int) -> bool:

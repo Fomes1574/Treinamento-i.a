@@ -339,7 +339,7 @@ class Simulation:
                 return False, f"Você não conhece o lugar '{it.destino}'.", {}, []
             if dest == "rua":
                 if here is None and p.pid in self.street_goal and p.pos == self.street_goal[p.pid]:
-                    return True, "Você está na rua.", {}, []
+                    return True, "Você está na rua.", {"chegou": True}, []
                 goal = self.street_goal.get(p.pid)
                 if goal is None or p.pos == goal:
                     goal = self.rng["engine"].choice(w.street_cells())
@@ -347,7 +347,7 @@ class Simulation:
             else:
                 b = w.buildings[dest]
                 if b.contains(p.pos):
-                    return True, f"Você já está na {b.name}.", {}, []
+                    return True, f"Você já está na {b.name}.", {"chegou": True}, []
                 cells = b.interior()
                 goal = cells[(int(p.pid[1:]) * 7) % len(cells)]
             opened = w.gates_open_for(p.pid)
@@ -385,7 +385,10 @@ class Simulation:
                 if nxt is None:
                     break
                 p.pos = nxt
-            return True, f"Você caminhou em direção à {it.destino}.", {"destino": dest, "pos": list(p.pos)}, []
+            chegou = p.pos == goal if dest == "rua" else w.buildings[dest].contains(p.pos)
+            return True, f"Você caminhou em direção à {it.destino}.", {
+                "destino": dest, "pos": list(p.pos), "chegou": chegou,
+            }, []
         if a in ("falar", "gritar"):
             if not it.texto:
                 return False, "Você não disse nada.", {}, []
@@ -547,6 +550,7 @@ class Simulation:
         obs = {p.pid: self.perceive(p) for p in humans}
         order = [p.pid for p in humans]
         self.rng["order"].shuffle(order)
+        receber_resultado = getattr(self.brain, "receber_resultado", None)
         for pid in order:
             p = self.people[pid]
             if not p.acts:
@@ -558,12 +562,21 @@ class Simulation:
                     self.log.emit(t, pid, "reflexao", {"texto": c}, status="engine", visible_to=[pid])
             intent = self.brain.decide(self.persona(p), obs[pid])
             ok, result, payload, seen = self.apply(p, intent)
+            chegou = payload.pop("chegou", None)   # retorno interno da rota; o evento mantém o formato anterior
             p.last_result = result
             self.last_intent[pid] = (intent.acao, intent.pensamento or "", ok, result)
             origin = getattr(self.brain, "origin", {}).get(pid, "regras")
             payload = {"intencao": intent.model_dump(exclude_none=True), "origem": origin, **payload}
             self.log.emit(t, pid, intent.acao, payload, status="accepted" if ok else "rejected",
                           reason=None if ok else result, visible_to=seen)
+            if receber_resultado is not None:
+                if not ok or payload.get("bloqueado") or payload.get("sucesso") is False:
+                    estado = "bloqueada"
+                elif chegou is False or payload.get("indo_para"):
+                    estado = "em_andamento"
+                else:
+                    estado = "concluida"
+                receber_resultado(pid, t, estado, result)
             if intent.acao not in ("esperar", "mover", "ir_para") or not ok:
                 mem = self.memories[pid]
                 if not mem or mem[-1].text != result:

@@ -454,7 +454,7 @@ class Sociedade(Fisica, Cenario):
             alvos = conhecidos
         else:
             if w.wall_cells_near(p.pos, 1):
-                return True, "Você já está junto ao muro.", {"pos": list(p.pos)}, []
+                return True, "Você já está junto ao muro.", {"pos": list(p.pos), "chegou": True}, []
             alvos = sorted(w.extra_walls - w.holes)
         opened = w.gates_open_for(p.pid)
         lado = p.pos[0] > getattr(self, "MURO_X", -1)
@@ -479,7 +479,7 @@ class Sociedade(Fisica, Cenario):
         try:
             for goal in ordem[:12]:
                 if p.pos == goal:
-                    return True, "Você já está lá.", {"pos": list(p.pos)}, []
+                    return True, "Você já está lá.", {"pos": list(p.pos), "chegou": True}, []
                 step = w.next_step(p.pos, goal, opened)
                 if step is None:
                     continue
@@ -492,7 +492,9 @@ class Sociedade(Fisica, Cenario):
                         break
                     p.pos = nxt
                 alvo = "buraco no muro" if buraco else "muro"
-                return True, f"Você caminhou até o {alvo}.", {"destino": alvo, "pos": list(p.pos)}, []
+                return True, f"Você caminhou até o {alvo}.", {
+                    "destino": alvo, "pos": list(p.pos), "chegou": p.pos == goal,
+                }, []
         finally:
             w.walls -= desconhecidos
             w._walls_changed()

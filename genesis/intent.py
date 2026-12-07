@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+EstadoAcao = Literal["concluida", "em_andamento", "bloqueada"]
+
 Action = Literal[
     "ir_para", "mover", "falar", "gritar", "trancar_porta", "destrancar_porta", "barricar",
     "atacar", "fugir", "propor_regra", "votar", "esperar",

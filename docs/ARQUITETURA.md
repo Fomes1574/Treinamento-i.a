@@ -120,19 +120,28 @@ recebe só o que perceberia e devolve uma **intenção** em JSON. O motor decide
 |---|---|---|
 | `mock` | Padrão, sem GPU; linha de base | Regras de sobrevivência e rotina, mais o livre-arbítrio: opções com utilidade que depende de traços, necessidades, emoções e família; sorteio softmax com semente por pessoa |
 | `chaos` | Testes | Qualquer intenção, inclusive inválida |
-| `llm` | Experimentos | Um modelo de linguagem escreve a intenção e o pensamento |
+| `llm` | Experimentos | Um modelo de linguagem escreve a intenção, o pensamento e, se desejar, um plano |
 
 O cérebro `llm` (`brains/llm.py`) funciona assim:
 
 - **Cognição em camadas:** o modelo é chamado quando algo é saliente (viu, ouviu algo dirigido a ele, há votação,
   há notícia) ou a cada `every` turnos, com limite diário por pessoa.
-- **Entre chamadas:** segue o plano (ir a algum lugar) ou a rotina. A rotina só pode trabalhar, andar, comprar,
-  vender, pegar ou esperar (`ROTINA_PERMITIDA`). Qualquer outro ato (roubar, dar, quebrar, atacar, protestar) é
-  escolha da pessoa e por isso passa pelo modelo.
+- **Entre chamadas:** executa uma etapa do plano escolhido pelo habitante, continua um deslocamento ou segue a
+  rotina do cenário. A execução de etapas futuras começa pelo catálogo cotidiano (`ir_para`, `mover`, `esperar`,
+  `trabalhar`, `comprar`, `vender` e `pegar`, conforme o cenário). O habitante pode escolher as demais ações
+  diretamente em uma nova deliberação.
+- **Plano do habitante:** além da ação do turno, a resposta pode trazer `plano` com um objetivo e até três etapas
+  futuras tipadas. O motor informa se a etapa foi concluída, segue em andamento ou foi bloqueada. Chegar ao
+  destino conclui o deslocamento. Caminhar ao emprego faz parte da etapa de trabalho, que só avança após
+  trabalhar ou estudar. Um portão fechado pausa a etapa mesmo quando o movimento até ele foi aceito.
+- **Revisão:** o habitante recebe seu próprio progresso e motivo da pausa. Pode retomar a etapa, abandonar
+  o plano, substituí-lo ou escolher uma ação avulsa. O SQLite guarda as transições em eventos privados
+  `plano`. O estado em execução permanece entre turnos, com retomada após reinício reservada aos checkpoints.
 - **Falha na decisão:** erro de transporte ou resposta inválida faz o habitante esperar sem atribuir um novo
   pensamento a ele. O registro indica `falha_transporte` ou `falha_parse` no turno da chamada e
-  `aguardando_llm` nos turnos de espera entre chamadas. Plano e rotina ficam suspensos para esse habitante
-  até uma intenção válida. O limite de chamadas do habitante e a passagem do tempo continuam valendo.
+  `aguardando_llm` nos turnos de espera entre chamadas. O progresso fica guardado e a retomada de um plano
+  pausado exige uma nova decisão do habitante. O limite de chamadas do habitante e a passagem do tempo continuam
+  valendo.
 - **Prompt:** retrato da pessoa + `ENQUADRAMENTO` (você é esta pessoa, não um assistente; o pensamento é secreto;
   desligável com `--sem-enquadramento`) + mundo + ações do cenário + esquema JSON. O prompt nunca diz o que
   sentir.
@@ -141,7 +150,7 @@ O cérebro `llm` (`brains/llm.py`) funciona assim:
 - **Reprodutibilidade:** cada chamada vai para `llm_calls` com prompt, resposta, tokens, latência e parâmetros.
   A chave do cache é o hash de (parâmetros, prompt). Repetir com o mesmo `--db` reaproveita as respostas;
   `replay` exige que todas existam.
-- **Versões de prompt:** `PROMPT_VERSION = 3` (surto), `PROMPT_VERSION_GERAL = 3`, `REFLEXAO_VERSION = 1`.
+- **Versões de prompt:** `PROMPT_VERSION = 4` (surto), `PROMPT_VERSION_GERAL = 4`, `REFLEXAO_VERSION = 1`.
   Mudou um texto de prompt? Suba a versão.
 
 ## 7. Cenários
@@ -222,7 +231,7 @@ Mede, sem rodar a sociedade inteira, se um modelo e um prompt fazem cada persona
 Métricas: espalhamento entre sombrias e boas, falso alarme no dia comum, moralização e a mudança da mãe comum entre
 o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md).
 
-## 11. Testes (`python -m pytest -q`: 153)
+## 11. Testes (`python -m pytest -q`: 163)
 
 | Arquivo | Testes | O que garante |
 |---|---|---|
@@ -231,6 +240,7 @@ o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md
 | `test_contrato_servidor.py` | 18 | Contrato do Studio e servidor local |
 | `test_invariantes.py` | 16 | Leis do surto: mortos não agem, registro append-only, determinismo, sem vazamento |
 | `test_fisica.py` | 33 | Física, livre-arbítrio, triagem de ações livres, alvos e registro de tentativa e efeito |
+| `test_planejamento.py` | 10 | Etapas escolhidas, chegada, trabalho, obstáculos, falha de LLM, revisão, orçamento e cache |
 | `test_correcoes.py` | 16 | run_id único, falhas de transporte e de resposta, pausa e recuperação da LLM, alvo ambíguo, quórum, snapshots, cenário inválido |
 | `test_estresse.py` | 8 | Até 300 habitantes |
 | `test_bancada.py` | 3 | Métricas da bancada; retratos sem prever ação |
