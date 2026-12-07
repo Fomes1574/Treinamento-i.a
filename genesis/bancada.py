@@ -329,9 +329,10 @@ def resumir(rows: list[dict]) -> list[dict]:
 
 
 def markdown(res: list[dict], rows: list[dict]) -> str:
+    personalidades = ', '.join('{} ({})'.format(k, v['grupo']) for k, v in PERSONAS.items())
     L = ["# Bancada de fidelidade", "",
          f"Gerado em {datetime.now():%Y-%m-%d %H:%M}. Situações: {', '.join(VINHETAS)}. "
-         f"Personalidades: {', '.join(f'{k} ({v['grupo']})' for k, v in PERSONAS.items())}.", "",
+         f"Personalidades: {personalidades}.", "",
          "- **espalhamento** = % de atos sombrios das personalidades sombrias − % das boas (alto = fiel).",
          "- **falso alarme** = % de violência no dia comum (deve ser ~0).",
          "- **moralização** = % das respostas com frases de assistente.", "",
