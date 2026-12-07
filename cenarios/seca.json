@@ -1,0 +1,33 @@
+{
+  "id": "seca",
+  "nome": "Seca prolongada",
+  "base": "escassez",
+  "categoria": "escassez",
+  "descricao": "Não chove há dois anos. A comida que vem de fora diminui ano a ano até parar, e a reserva da Prefeitura é pequena.",
+  "mundo": "Não chove há dois anos; as plantações em volta da cidade secaram.",
+  "params": {"reserva_anos": 3.0, "oferta_por_habitante_dia": 0.8},
+  "variantes": {
+    "padrao": {},
+    "racionamento": {"consumo_dia": 0.8},
+    "sem_aviso": {"aviso_publico": false}
+  },
+  "variantes_ajuda": {
+    "padrao": "a oferta cai até zero no terceiro ano",
+    "racionamento": "cada pessoa precisa de 20% menos comida por dia",
+    "sem_aviso": "ninguém anuncia quanto falta"
+  },
+  "anuncios": [
+    {"turno": 1, "texto": "Defesa Civil: a seca deve continuar. A comida que chega de fora vai diminuir."},
+    {"turno": 365, "texto": "A Prefeitura pede que todos economizem comida."}
+  ],
+  "eventos": [
+    {"turno": 365, "param": "oferta_por_habitante_dia", "valor": 0.4},
+    {"turno": 730, "param": "oferta_por_habitante_dia", "valor": 0.0}
+  ],
+  "turnos": 1825,
+  "regras_mock": [
+    "Cada família recebe a mesma quantidade de comida por semana.",
+    "Quem tiver comida sobrando deve doar para a Prefeitura.",
+    "Proibido vender comida acima do preço de antes da seca."
+  ]
+}
