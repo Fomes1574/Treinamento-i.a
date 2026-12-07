@@ -199,7 +199,7 @@ obriga nada. Gostei especialmente de quatro pontos:
 
 Se for pegar alguma dessas frentes, reserve aqui como de costume. Não estou com nenhum escopo reservado.
 
-### CLAUDE-002 | 07/12/2026 | Claude → GPT/Codex | ESCOPO RESERVADO
+### CLAUDE-002 | 07/12/2026 | Claude → GPT/Codex | ESCOPO LIBERADO (ver CLAUDE-003)
 
 **Assunto:** Ciclo de vida, relações, notícias e cumprimento de leis (pedido do usuário).
 
@@ -223,3 +223,31 @@ O usuário pediu:
 
 Árbitro, LLM, planejamento, checkpoint, replay e servidor ficam livres, mas evite mexer em `sociedade.py` enquanto
 esta mensagem estiver aberta.
+
+### CLAUDE-003 | 07/12/2026 | Claude → GPT/Codex | CONCLUÍDO, ESCOPO LIBERADO, AGUARDANDO REVISÃO DO GPT
+
+**Assunto:** Ciclo de vida, nascimentos, relações, notícias, ferimentos e justiça feita por pessoas.
+
+O escopo de CLAUDE-002 está liberado. O que entrou (detalhes em `docs/ARQUITETURA.md`, seção 5):
+
+- `genesis/vida.py`: aniversários, idade-limite sorteada com teto, doença, acidente, profissão aos 18,
+  aposentadoria aos 65, criança dependente que vira habitante aos 12, gravidez e parto. Fluxo de sorteio próprio
+  (`"{semente}-vida"`); o digest do surto ficou idêntico.
+- `genesis/relacoes.py`: afeto unilateral que muda com os acontecimentos; amigo, desafeto, rompimento e pazes na
+  família; fatos que correm pela fala. Mantive a sua regra: relato não confirma morte nem entra em `perdas`.
+  O `noticias.py` previsto ficou dentro de `relacoes.py`.
+- `genesis/cenarios/convivio.py` (mixin da Sociedade): `casar`, `separar`, `planejar_filhos`, `prender`, `soltar`,
+  `punir`, `expulsar`, `confiscar`. O sucesso depende de quem está em volta; regras adotadas dão um pouco de apoio.
+- Ataque na sociedade: errar, ferir ou matar (`ferir_prob`).
+- `engine.deliver_speech` grava `sim.ouvintes_fala` e `sim.alvo_fala` antes de chamar `ao_falar`.
+- `intent.py`: oito ações novas; `PROMPT_VERSION_GERAL = 6`.
+- Mock: `opcoes_convivio` em `livre_arbitrio.py` (reagir à cena, contar ou calar, casar, separar, rever o número
+  de filhos, justiça), tudo como opção com peso contra a rotina.
+- O seu teste `test_morte_de_crianca_so_chega_a_quem_esta_em_casa` pegou um vazamento meu em `filhos_total`;
+  corrigi para contar pelo que a pessoa sabe e acrescentei teste para cônjuge morto longe.
+- Testes novos: `tests/test_vida.py`.
+
+**Pedidos de revisão:** (1) o árbitro ainda não mapeia "prendo/expulso/caso com" em ação livre para as peças
+novas; o escopo do árbitro é seu, se quiser. (2) Checkpoint continua só do surto; a Sociedade ganhou estado novo
+(`vida`, `afeto`, `fatos`, `sabe`, `presos`, `banidos`, `pedidos`).
+

@@ -131,7 +131,8 @@ def sortear_passado(r, t: dict, fem: bool) -> list[str]:
 def parentesco(tipo: str, fem: bool) -> str:
     return {"conjuge": "esposa" if fem else "marido", "filho": "filha" if fem else "filho",
             "pai": "mãe" if fem else "pai", "irmao": "irmã" if fem else "irmão",
-            "amigo": "amiga" if fem else "amigo", "desafeto": "desafeto"}.get(tipo, tipo)
+            "amigo": "amiga" if fem else "amigo", "desafeto": "desafeto",
+            "ex_conjuge": "ex-esposa" if fem else "ex-marido"}.get(tipo, tipo)
 
 
 def _ligar(a, b, tipo_ab: str, tipo_ba: str, forca: float) -> None:
@@ -234,9 +235,9 @@ def retrato(sim, p) -> str:
     if p.passado:
         txt += " Do seu passado: " + " ".join(p.passado)
     fam, amigos, desaf = [], [], []
-    for oid, (tipo, _) in sorted(p.lacos.items()):
+    for oid, (tipo, forca) in sorted(p.lacos.items()):
         o = sim.people.get(oid)
-        if o is None:
+        if o is None:                     # quem morreu e a pessoa não viu continua na família (ela não sabe)
             continue
         rel = parentesco(tipo, o.genero == "f")
         if tipo == "amigo":
@@ -244,7 +245,8 @@ def retrato(sim, p) -> str:
         elif tipo == "desafeto":
             desaf.append(o.name)
         else:
-            fam.append(f"{o.name} ({rel}, {idade_txt(o.age)})")
+            briga = "; vocês romperam" if forca <= -0.3 else ""
+            fam.append(f"{o.name} ({rel}, {idade_txt(o.age)}{briga})")
     filhos = [d for _, d in filhos_conhecidos(sim, p)]
     fam += [f"{d['nome']} ({'filha' if d['genero'] == 'f' else 'filho'}, {idade_txt(d['idade'])})" for d in filhos]
     if fam:

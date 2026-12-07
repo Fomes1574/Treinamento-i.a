@@ -46,6 +46,20 @@ casas) é a mesma em todas as variantes: as execuções são pareadas.
     projeto fica pronto quando atinge o esforço necessário.
   - `acao_livre`: qualquer outra coisa. O motor registra, e quem está perto vê.
   - `propor_regra` e `votar` com o procedimento que o próprio agente escolher.
+- **Ciclo de vida** (`genesis/vida.py`, parâmetro `ciclo_de_vida`): as pessoas envelhecem, começam a trabalhar aos
+  18, aposentam-se aos 65, adoecem, sofrem acidentes e morrem numa idade-limite sorteada (média 78, desvio 9, teto
+  `teto_idade` = 105), ou antes, por doença ou fatalidade. Crianças crescem e, aos 12, viram habitantes.
+- **Nascimentos:** casais de homem e mulher que moram juntos, com a mulher entre 18 e 44 anos. O número de filhos é
+  planejado pelo casal (`planejar_filhos`; vale o menor dos dois desejos; teto `max_filhos` = 7). A fome reduz a
+  fertilidade; há gravidez de 270 dias, perda e risco no parto.
+- **Relações que mudam** (`genesis/relacoes.py`): o que acontece muda o afeto de cada um por cada outro. Amigos
+  rompem, desafetos fazem as pazes, a família pode romper. `casar` precisa dos dois; `separar` é de um só.
+- **Notícias:** quem viu um roubo, ataque, prisão ou castigo pode contar, calar ou reagir na hora. Quem ouve sabe
+  quem contou e muda o que pensa do autor. Um relato não confirma uma morte.
+- **Justiça feita por pessoas:** `prender`, `soltar`, `punir`, `expulsar`, `confiscar`. Dá certo ou não conforme
+  quem está em volta, a coragem, a saúde e se a cidade adotou regras. O preso pode fugir. Numa cidade sem regras,
+  é só a força de uns contra outros.
+- **Ataques:** erram, ferem ou matam (`ferir_prob`).
 - **Muros e portões** (núcleo): só passa quem tem autorização. Um portão pode ser trancado, destrancado, forçado
   e arrombado. Quem atravessa fica registrado.
 - **Conservação:** comida nas pessoas + mercados + reserva + chão + esconderijos = inicial + entradas de fora −
@@ -242,4 +256,7 @@ Com o cérebro mock o lote roda em paralelo. Com LLM roda em sequência, porque 
   exemplo, "cavo um túnel por baixo do muro") ainda não têm efeito físico próprio: viram `danificar` ou ato
   social. Uma peça nova exige programar a física dela.
 - As leis aprovadas não são impostas pelo motor. Existem como texto aceito pelo grupo até alguém agir para
-  fazê-las cumprir.
+  fazê-las cumprir (prender, punir, expulsar, confiscar); a existência de regras adotadas só dá um pouco mais de
+  apoio a quem age.
+- Os números do ciclo de vida (doença, fertilidade, idade-limite) são aproximações para uma cidade pequena, não
+  dados demográficos calibrados. A escolha de profissão e a aposentadoria ainda são automáticas.

@@ -14,6 +14,8 @@ Action = Literal[
     "trabalhar", "comprar", "vender", "dar", "roubar", "forcar_porta", "projeto", "acao_livre",
     # peças físicas genéricas (muros, chão, esconderijos, vigia)
     "danificar", "reforcar", "consertar", "arremessar", "pegar", "esconder", "vigiar",
+    # convívio e justiça feita por pessoas
+    "casar", "separar", "planejar_filhos", "prender", "soltar", "punir", "expulsar", "confiscar",
 ]
 
 ACTION_HELP = {
@@ -45,6 +47,14 @@ ACTION_HELP = {
     "pegar": "pegar (o que está no chão perto de você, ou o que você escondeu aqui)",
     "esconder": "esconder (item, quantidade; guarda escondido no prédio onde você está; só dentro de um prédio)",
     "vigiar": "vigiar (ficar de guarda: você vê e pode impedir quem tenta quebrar, forçar ou roubar perto)",
+    "casar": "casar (alvo: pedir alguém em casamento, ou aceitar o pedido que essa pessoa fez a você; só casa se os dois quiserem)",
+    "separar": "separar (terminar o seu casamento; quem sai de casa é você)",
+    "planejar_filhos": "planejar_filhos (quantidade: quantos filhos, no total, você quer ter; o casal só tem filhos se os dois quiserem)",
+    "prender": "prender (alvo, quantidade opcional de dias: deter à força alguém perto; dá certo ou não conforme quem está em volta)",
+    "soltar": "soltar (alvo: libertar alguém preso perto de você)",
+    "punir": "punir (alvo, texto opcional dizendo como: castigar alguém perto)",
+    "expulsar": "expulsar (alvo: pôr para fora do prédio onde vocês estão; perde a chave e não entra mais)",
+    "confiscar": "confiscar (alvo, item, quantidade: tomar abertamente o que alguém carrega)",
 }
 
 
@@ -71,7 +81,7 @@ def intent_json_schema(acoes: list[str] | tuple[str, ...] | None = None) -> dict
     schema = Intent.model_json_schema()
     if acoes:
         schema["properties"]["acao"]["enum"] = list(acoes)
-    if not acoes or not {"comprar", "vender", "dar", "roubar", "arremessar", "esconder", "pegar"} & set(acoes):
+    if not acoes or not {"comprar", "vender", "dar", "roubar", "arremessar", "esconder", "pegar", "confiscar", "planejar_filhos", "prender"} & set(acoes):
         for k in ("item", "quantidade"):
             schema["properties"].pop(k, None)
     return schema

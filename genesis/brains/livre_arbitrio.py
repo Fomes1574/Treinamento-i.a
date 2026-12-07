@@ -18,6 +18,7 @@ Não é um modelo validado de comportamento humano; é uma linha de base com var
 from __future__ import annotations
 
 import math
+import re
 
 from ..intent import Intent
 from ..perception import Observation
@@ -35,6 +36,11 @@ CAMPANHAS = ("organizo os vizinhos para cobrar quem deixou isso acontecer",
              "pinto na parede os nomes de quem morreu")
 GRITOS_MURO = ("Derrubem esse muro!", "Deixem a gente passar! Tem gente passando fome aqui!",
                "Vocês aí do outro lado, abram os portões!")
+
+
+CENA = re.compile(r"^(?P<autor>.+?) (?P<verbo>atacou e feriu|atacou|tentou atacar|roubou|tentou roubar|castigou|"
+                  r"confiscou|prendeu|expulsou|pegou comida do mercado sem pagar)(?: (?P<resto>.*))?$")
+GRAVES = ("atacou e feriu", "atacou", "tentou atacar", "roubou", "tentou roubar", "pegou comida do mercado sem pagar")
 
 
 def _clamp(x: float) -> float:
@@ -228,8 +234,119 @@ def opcoes(persona, obs: Observation, st: dict) -> list[tuple[float, Intent, str
         add(0.05 + e["raiva"] * t["sociabilidade"] * 0.7,
             Intent(acao="acao_livre", texto=CAMPANHAS[r.randrange(len(CAMPANHAS))]), "ninguém mais pode morrer assim")
 
+    opcoes_convivio(persona, obs, st, add, e)
     out.append((ROTINA + 0.1 * t["cautela"], Intent(acao="esperar"), "rotina"))
     return out
+
+
+def _cenas(obs: Observation, st: dict) -> list[dict]:
+    """Cenas de violência, roubo e justiça que a pessoa viu (ou sofreu) nos últimos dias."""
+    cenas = [c for c in st.get("cenas", []) if obs.tick - c["tick"] <= 10]
+    for w in obs.witnessed:
+        m = CENA.match(w.strip())
+        if not m:
+            continue
+        resto = m.group("resto") or ""
+        vitima = "você" if "você" in resto.split() else resto.split(" de ")[-1] if " de " in resto else resto
+        cenas.append({"autor": m.group("autor"), "verbo": m.group("verbo"), "vitima": vitima.strip(),
+                      "texto": w.strip(), "tick": obs.tick, "contada": False})
+    st["cenas"] = cenas[-12:]
+    return st["cenas"]
+
+
+def opcoes_convivio(persona, obs: Observation, st: dict, add, e: dict) -> None:
+    """Relações, testemunho e justiça. Tudo é opção com peso; calar e seguir a vida também é (a rotina)."""
+    t, s, r = persona.traits, obs.status, st["rng"]
+    pessoas = s.get("pessoas")
+    if pessoas is None:                                 # universo sem convívio
+        return
+    acoes = set(obs.acoes or ())
+    vis = {v.ref: v for v in obs.visible if "imóvel" not in v.description}
+    agress = 0.6 + 0.8 * tr(t, "agressividade")
+    regras = 0.3 if s.get("regras_adotadas") else 0.0
+    emp = tr(t, "empatia")
+
+    # 1) a cena que acabou de acontecer, ou o autor de algo que eu vi, aqui na frente
+    for c in _cenas(obs, st):
+        autor = vis.get(c["autor"])
+        info = pessoas.get(c["autor"], {})
+        if autor is None or s.get("preso") or c.get("agiu") or info.get("preso"):
+            continue
+        a_autor = info.get("afeto", 0.0)
+        vit = c["vitima"]
+        a_vit = 1.0 if vit == "você" else pessoas.get(vit, {}).get("afeto", 0.0)
+        grave = c["verbo"] in GRAVES
+        agora = c["tick"] == obs.tick
+        perto, alcance = info.get("perto", False), info.get("alcance", False)
+        contra = (1 - max(0.0, a_autor)) * (0.4 + max(0.0, a_vit) + 0.5 * emp)
+        if not grave and vit != "você" and a_vit <= 0.3:
+            continue                                     # justiça alheia contra quem não é meu: deixo
+        if agora:
+            add(0.2 + 0.5 * t["coragem"] * contra * (0.5 + t["sociabilidade"]),
+                Intent(acao="gritar", texto="Pare! Larga! Socorro!"), "reagir ao que estou vendo")
+            if "atac" in c["verbo"] and e["medo"] > 0.2:
+                add(0.15 + 0.8 * e["medo"] * t["cautela"], Intent(acao="fugir", alvo=c["autor"]), "medo de apanhar também")
+        if alcance and grave:
+            add(0.02 + 0.9 * t["coragem"] * agress * contra * (0.4 + e["raiva"]) * (1.2 - t["cautela"])
+                * (1.0 if agora else 0.4),
+                Intent(acao="atacar", alvo=c["autor"]), "defender" if vit != "você" else "revidar")
+        if perto and grave:
+            add(0.02 + 0.8 * t["lideranca"] * t["coragem"] * contra * (1 + regras),
+                Intent(acao="prender", alvo=c["autor"], quantidade=7), "não pode ficar assim")
+            if "roub" in c["verbo"]:
+                add(0.02 + 0.7 * t["coragem"] * contra * (0.5 + t["lideranca"]) * (1 + regras) * (1.0 if vit == "você" else 0.6),
+                    Intent(acao="confiscar", alvo=c["autor"], item="comida"), "devolver o que foi tirado")
+            add(0.01 + 0.6 * t["lideranca"] * tr(t, "rancor") * agress * contra * (1 + regras) * (1.0 if agora else 0.5),
+                Intent(acao="punir", alvo=c["autor"]), "castigar quem fez isso")
+
+    # 2) contar o que viu (ou calar: a rotina)
+    ouvintes = [ref for ref in vis if pessoas.get(ref, {}).get("afeto", 0.0) > -0.2]
+    for c in st.get("cenas", []):
+        if c["contada"] or not ouvintes:
+            continue
+        ouvinte = next((ref for ref in ouvintes if ref not in (c["autor"], c["vitima"])), None)
+        if ouvinte is None:
+            continue
+        medo_autor = e["medo"] * (0.8 if c["autor"] in vis else 0.2)
+        a_vit = 1.0 if c["vitima"] == "você" else pessoas.get(c["vitima"], {}).get("afeto", 0.0)
+        texto = re.sub(r"\bde você\b", "de mim", c["texto"])
+        texto = re.sub(r"\bvocê\b", "eu", texto)
+        add(0.15 + 0.45 * t["sociabilidade"] + 0.25 * (tr(t, "honestidade") - 0.5) + 0.25 * max(0.0, a_vit)
+            - 0.5 * medo_autor,
+            Intent(acao="falar", alvo=ouvinte, texto=f"Você soube? {texto[0].upper()}{texto[1:]}."), "contar o que vi")
+        break
+
+    # 3) casamento: aceitar, pedir, separar
+    if "casar" in acoes and not s.get("casado"):
+        for ref in s.get("pedidos_casamento", []):
+            a = pessoas.get(ref, {}).get("afeto", 0.0)
+            add(0.1 + 1.1 * a + 0.2 * tr(t, "apego_familia"), Intent(acao="casar", alvo=ref), f"quero casar com {ref}")
+        if s.get("idade", 30) >= 20 and r.random() < 0.03:
+            for ref, info in pessoas.items():
+                if info["tipo"] == "amigo" and info["afeto"] >= 0.55 and info["adulto"] and not info["casado"] \
+                        and ref in vis and info.get("perto") and obs.tick - st.get("pedi", {}).get(ref, -10**6) > 120:
+                    add(0.3 + 0.6 * info["afeto"] * t["sociabilidade"] + 0.2 * tr(t, "apego_familia"),
+                        Intent(acao="casar", alvo=ref), f"pedir {ref} em casamento")
+                    break
+    if "separar" in acoes and s.get("casado") and s.get("conjuge"):
+        a = pessoas.get(s["conjuge"], {}).get("afeto", 0.5)
+        if a < -0.2 and r.random() < 0.1:
+            add(0.2 + 0.9 * (-a) * (0.5 + tr(t, "rancor")) - 0.3 * tr(t, "apego_familia") - 0.2 * tr(t, "religiosidade"),
+                Intent(acao="separar"), "não dá mais")
+
+    # 4) quantos filhos ter (conversa do casal em casa, de tempos em tempos)
+    if ("planejar_filhos" in acoes and s.get("casado") and s.get("conjuge") in vis and obs.inside == persona.home
+            and obs.tick - st.get("plano_filhos", -10**6) >= 180):
+        st["plano_filhos"] = obs.tick
+        atual, desejo = s.get("filhos_total", 0), s.get("desejo_filhos", 0)
+        dias = s.get("comida", 0.0) / (s.get("consumo_dia", 1.0) or 1.0)
+        novo = None
+        if desejo > atual and (s.get("filhos_com_fome") or s.get("fome") or dias < 4 or s.get("dinheiro", 0) < 50):
+            novo = atual                                  # agora não dá para ter mais
+        elif desejo <= atual and dias > 20 and r.random() < 0.25 * (0.4 + tr(t, "apego_familia")):
+            novo = atual + 1
+        if novo is not None and novo != desejo:
+            add(1.2, Intent(acao="planejar_filhos", quantidade=novo), "pensando no futuro da família")
 
 
 def escolher(persona, obs: Observation, st: dict) -> Intent | None:
@@ -247,6 +364,18 @@ def escolher(persona, obs: Observation, st: dict) -> Intent | None:
             break
     if motivo == "rotina":
         return None
+    if motivo in ("defender", "revidar", "não pode ficar assim", "devolver o que foi tirado", "castigar quem fez isso",
+                  "reagir ao que estou vendo", "medo de apanhar também"):
+        for c in st.get("cenas", []):
+            if c["autor"] == it.alvo or (it.acao == "gritar" and c["tick"] == obs.tick):
+                c["agiu"] = True
+    if motivo.startswith("pedir ") and it.alvo:
+        st.setdefault("pedi", {})[it.alvo] = obs.tick           # não insiste todo dia; espera a resposta
+    if motivo == "contar o que vi":
+        for c in st.get("cenas", []):
+            if not c["contada"] and it.texto and c["autor"] in it.texto:
+                c["contada"] = True
+                break
     if it.acao in ("danificar", "reforcar", "vigiar"):
         st["plano"] = (it.acao, obs.tick + int(2 + 8 * persona.traits["coragem"]))
     e = st["emo"]

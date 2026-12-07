@@ -1,7 +1,7 @@
 # Projeto Genesis: estado atual e próximos passos
 
 > Documento de passagem de bastão, para outra IA (ChatGPT, Claude etc.) ou para uma pessoa que vai continuar o
-> trabalho. Atualizado em 7 de dezembro de 2026. Branch: **`main`** (sempre; veja
+> trabalho. Atualizado em 7 de dezembro de 2026 (ciclo de vida, relações, notícias e justiça). Branch: **`main`** (sempre; veja
 > [`docs/GUIA_COLABORACAO_GPT.md`](docs/GUIA_COLABORACAO_GPT.md)).
 
 ## 1. Contexto em 30 segundos
@@ -29,9 +29,14 @@
 | Memória com 10 lembranças sem repetição e reflexão periódica com LLM | Pronto (reflexão testada só com cliente falso) |
 | Prompt com enquadramento "você é esta pessoa" (desligável) | Pronto (falta medir na bancada) |
 | Mock com livre-arbítrio: emoções, contágio, luto com reação sorteada, traços como peso de probabilidade | Pronto |
+| Ciclo de vida (`vida.py`): aniversários, idade-limite sorteada com teto, doença, acidente, profissão aos 18, aposentadoria, crianças que crescem e viram habitantes | Pronto (só com mock) |
+| Nascimentos: casal de homem e mulher em idade fértil, número de filhos decidido pelos dois (`planejar_filhos`), gravidez, perda, parto | Pronto (só com mock) |
+| Relações que mudam (`relacoes.py`): amizade, desafeto, rompimento na família, reconciliação; casar e separar como escolhas | Pronto (só com mock) |
+| Notícias pela fala: quem viu pode contar, calar ou reagir; quem ouve sabe a fonte; relato não confirma morte | Pronto (só com mock) |
+| Ferimentos e justiça feita por pessoas: prender, soltar, punir, expulsar, confiscar, com chance que depende de quem está em volta | Pronto (só com mock) |
 | Bancada de fidelidade (`python -m genesis.bancada`) | Pronta; **nunca rodou com modelo real** |
 | Studio: Observatório com a arte do Blender, replays e modo ao vivo (`python -m genesis.serve`) | Pronto |
-| Testes automatizados | [Suíte e cobertura](docs/ARQUITETURA.md#11-testes-python--m-pytest--q-188) |
+| Testes automatizados | [Suíte e cobertura](docs/ARQUITETURA.md#11-testes-python--m-pytest--q-218) |
 
 ## 3. O que já foi executado com IA de verdade
 
@@ -196,13 +201,26 @@ quase só sobram morrer, quebrar o muro ou atravessar. Falta decidir se entra um
 Já existem atacar (direto ou por ação livre), roubar, forçar portas e portões, quebrar o muro, apedrejar e tirar a
 própria vida. Faltam:
 
-- **Ferimentos:** um ataque pode ferir sem matar, e quem está ferido fica mais fraco.
+- ~~**Ferimentos**~~ (feito: errar, ferir ou matar; ferido fica fraco e visível).
 - **Saquear corpos:** pegar o que o morto carregava.
 - **Ameaçar e extorquir,** com efeito no alvo (medo, entrega de recursos).
 - **Envenenar e sabotar** comida, poço ou porta.
 - **Linchamento e execução por decisão coletiva.**
-- **Leis com dentes:** quem vigia e pune age por conta própria; o motor não impõe nada.
-- **Saber quem matou:** testemunhas espalham a notícia, e a família pode querer vingança.
+- ~~**Leis com dentes**~~ (feito: prender, soltar, punir, expulsar, confiscar como atos de pessoas).
+- ~~**Saber quem matou**~~ (feito: testemunhas podem contar; quem ouve muda o que sente pelo autor; a vingança
+  é escolha de cada um).
+- **O árbitro ainda não traduz** "prendo", "expulso", "caso com" etc. escritos em ação livre para as peças novas;
+  o LLM usa as ações diretas.
+
+### 4.4.1. Ciclo de vida: o que medir e ajustar
+
+- Rodar 30 a 50 anos com o mock e ver se a pirâmide etária se sustenta (nascimentos contra mortes). Numa rodada
+  de 10 anos com 40 habitantes houve 3 nascimentos, 6 mortes por velhice e 4 crianças que viraram habitantes.
+- Com LLM, medir se `planejar_filhos`, `casar`, `separar` e a justiça aparecem sem serem sugeridos, e com que
+  frequência alguém conta o que viu.
+- O mock aposenta todos aos 65 e escolhe a profissão aos 18 sem perguntar ao cérebro; transformar em escolha
+  (continuar trabalhando, mudar de profissão, ficar desempregado) é o próximo passo natural.
+- Herança: hoje o que o morto carregava fica com ele. Falta decidir se vai para o cônjuge ou filhos.
 
 ### 4.5. Assistir aos personagens no dia a dia
 

@@ -273,6 +273,7 @@ class Simulation:
             imp = 7 if is_warning(text) else 4
             self.remember(q.pid, "ouvi", f'"{text}"', src or "voz desconhecida", imp)
             listeners.append(q.pid)
+        self.ouvintes_fala, self.alvo_fala = listeners, target_pid    # para o cenário espalhar o que foi dito
         self.cenario.ao_falar(speaker, text, shout)
         return listeners
 

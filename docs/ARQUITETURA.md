@@ -58,6 +58,8 @@ recebe só o que perceberia e devolve uma **intenção** em JSON. O motor decide
 | `genesis/world.py` | Mapa em grade, prédios, portas, muros, portões, buracos, chão, esconderijos, rotas, linha de visão |
 | `genesis/entities.py` | `Person`: posição, estado, recursos, saúde, fome, traços, passado, laços, filhos, perdas |
 | `genesis/psique.py` | Gera personalidade, passado, família, amigos e filhos; monta o retrato que vai para o prompt |
+| `genesis/vida.py` | Ciclo de vida: aniversários, idade-limite sorteada com teto, doença, acidente, profissão, aposentadoria, crianças que crescem, gravidez e parto |
+| `genesis/relacoes.py` | Afeto unilateral que muda com os acontecimentos; amizade, desafeto, rompimento; fatos que correm pela fala |
 | `genesis/intent.py` | Esquema Pydantic das intenções e `ACTION_HELP` (texto de cada ação para o LLM) |
 | `genesis/perception.py` | `Observation`, `Memory`, `retrieve` (recência × importância) e `render` (texto do prompt) |
 | `genesis/engine.py` | `Simulation`: povoamento, percepção, validação, efeitos, testemunhas, memória, votações |
@@ -73,6 +75,7 @@ recebe só o que perceberia e devolve uma **intenção** em JSON. O motor decide
 | `genesis/cenarios/surto.py` | O forasteiro que morde: incubação, transformação, aparência por condição |
 | `genesis/cenarios/sociedade.py` | Economia, mercados, trabalho, comida, filhos, luto; subclasses escassez, meteoro, inflação, muro |
 | `genesis/cenarios/fisica.py` | Muro com resistência, altura e buracos; arremessar por cima; chão; esconderijos; vigias |
+| `genesis/cenarios/convivio.py` | Casar, separar, planejar filhos; prender, soltar, punir, expulsar e confiscar como atos de pessoas |
 | `genesis/cenarios/__init__.py` | Catálogo e carregamento de cenários em JSON (`cenarios/*.json`) |
 | `genesis/metrics.py` | Marcos do surto, leis com autores e votos, rede de avisos, relatório Markdown, amostra das decisões do LLM |
 | `genesis/export.py` | Contrato `genesis-replay` v2 para o Studio |
@@ -121,12 +124,77 @@ recebe só o que perceberia e devolve uma **intenção** em JSON. O motor decide
   | ser barrado no portão | 6 |
   | o que a própria pessoa fez | 4 |
 
+### Vida, relações, notícias e justiça (cenários de sociedade)
+
+Tudo nesta seção é corpo, calendário ou consequência. A vontade continua com o cérebro: nada aqui obriga
+alguém a fazer algo.
+
+- **Ciclo de vida** (`vida.py`, fluxo de sorteio próprio `"{semente}-vida"`, parâmetro `ciclo_de_vida`):
+  - cada pessoa e cada criança faz aniversário num dia sorteado do ano;
+  - antes da família ser montada, as idades ficam coerentes com a ocupação (ninguém trabalha aos 9 anos nem
+    se aposenta aos 20);
+  - a idade-limite é sorteada por pessoa (`expectativa_vida`, `desvio_vida`) e nunca passa de `teto_idade`;
+  - antes dela, doenças (mais frequentes e graves com a idade e com o corpo fraco) e acidentes podem ferir ou
+    matar em qualquer idade; crianças também adoecem;
+  - o estudante começa a trabalhar em `idade_trabalho`; a profissão é sorteada com peso dos traços e das vagas
+    (mercado sem funcionário pesa mais), no distrito onde mora; quem trabalha se aposenta em
+    `idade_aposentadoria`;
+  - a criança dependente, ao chegar em `idade_autonomia`, vira habitante do mapa: estudante, com laços de pai,
+    filho e irmão, traços em parte herdados, memória própria e cérebro próprio.
+- **Nascimentos:**
+  - só casais de homem e mulher que moram juntos, com a mulher entre 18 e 44 anos (a fertilidade cai depois
+    dos 32 e a fome a reduz);
+  - quantos filhos ter é decisão das duas pessoas: a ação `planejar_filhos` grava o desejo de cada uma e vale o
+    menor; antes de alguém decidir vale o plano que o casal já tinha, sorteado dos traços; o teto é
+    `max_filhos`;
+  - chance mensal `concepcao_mes`; gravidez de `gestacao_dias`, com chance de perda (maior com fome); a mãe
+    descobre em 40 dias; intervalo mínimo entre partos; risco pequeno no parto para a mãe e para o bebê.
+- **Relações** (`relacoes.py`): cada pessoa tem por outra um afeto de -1 a 1, unilateral. Ser roubado (-0,4),
+  atacado (-0,7), preso ou castigado (-0,5), ver ou ouvir alguém fazer mal a quem se ama, receber comida
+  (+0,25), alguém alimentar o seu filho (+0,2), conversar (+0,015, até 0,5) mudam o afeto. Fora da família o
+  laço muda de tipo com histerese: amigo a partir de 0,35, desafeto a partir de -0,3, neutro perto de zero.
+  Inimigo pode virar amigo. A família continua família, mas pode romper (o retrato diz "vocês romperam") e
+  fazer as pazes. Cada mudança vira lembrança com o motivo.
+- **Casamento** (`convivio.py`): `casar` pede; o outro aceita com o mesmo `casar`. Quem aceita vai morar com
+  quem pediu. `separar` é de um só; quem decide sair sai de casa e os dois viram ex-cônjuges. Podem casar de
+  novo.
+- **Notícias:** o que alguém vê (roubo, ataque, assassinato, prisão, castigo, expulsão, confisco) vira um fato
+  que ela, o autor e a vítima sabem. Quando alguém fala ou grita e cita um envolvido (pelo nome ou pelo jeito
+  como o chama), quem ouviu passa a saber o fato, com a fonte, e muda o que sente pelo autor. Um relato não vira
+  morte confirmada: só quem vê o corpo vive o luto (regra do GPT). Quem não fala não espalha.
+- **Ataque na sociedade:** erra, fere (perda de saúde, estado visível "ferido(a)", recupera com comida) ou mata.
+- **Justiça feita por pessoas:** `prender`, `soltar`, `punir`, `expulsar`, `confiscar`. Não há lei mágica:
+  a chance depende de quem está em volta (apoiadores contra família e amigos do alvo), da coragem, da liderança,
+  da saúde de cada um e de haver regras adotadas na cidade (legitimidade). Pode falhar.
+  - o preso fica no prédio onde foi detido (ou no mais próximo); não trabalha nem compra; tentar sair é tentar
+    fugir, com 3% de chance se alguém vigia e bem mais se ninguém vigia; outro pode `soltar`; o tempo vence;
+  - o expulso perde a chave do prédio e não entra mais;
+  - confiscar transfere à vista de todos (a comida se conserva).
+- **O que a pessoa sabe disso:** o estado próprio diz se está ferida, presa, grávida, se foi pedida em casamento.
+  O cérebro sem LLM recebe, das pessoas à vista, o tipo de laço, o afeto, se estão perto ou ao alcance, se são
+  casadas ou presas. Nada revela uma morte que a pessoa não viu (o cônjuge morto longe continua cônjuge e o filho
+  continua contado até ela saber).
+
 ## 6. Cérebros
 
 | Cérebro | Uso | Como decide |
 |---|---|---|
 | `mock` | Padrão, sem GPU; linha de base | Regras de sobrevivência e rotina, mais o livre-arbítrio: opções com utilidade que depende de traços, necessidades, emoções e família; sorteio softmax com semente por pessoa |
 | `chaos` | Testes | Qualquer intenção, inclusive inválida |
+
+No `mock`, as escolhas de convívio (`opcoes_convivio` em `livre_arbitrio.py`) também são opções com peso, e a
+rotina (calar, seguir a vida) concorre com todas:
+
+- diante de um roubo ou ataque que acabou de ver, ou do autor de algo que viu nos últimos dias: gritar, fugir,
+  atacar o agressor (só ao alcance), prender, confiscar o roubado, castigar. Pesam coragem, agressividade,
+  liderança, rancor, empatia, medo, o afeto pelo autor e pela vítima e haver regras adotadas;
+- contar o que viu a alguém de quem não desgosta ("Você soube? ..."), ou calar. Pesam sociabilidade,
+  honestidade, o afeto pela vítima e o medo do autor, se ele está à vista;
+- aceitar um pedido de casamento (pelo afeto), pedir um amigo em casamento (raro e sem insistir todo dia),
+  separar-se quando o afeto pelo cônjuge ficou negativo;
+- em casa com o cônjuge, de tempos em tempos, rever quantos filhos quer: menos quando falta comida ou dinheiro,
+  às vezes mais quando a vida está farta.
+
 | `llm` | Experimentos | Um modelo de linguagem escreve a intenção, o pensamento e, se desejar, um plano |
 
 O cérebro `llm` (`brains/llm.py`) funciona assim:
@@ -158,7 +226,8 @@ O cérebro `llm` (`brains/llm.py`) funciona assim:
   tokens e latência quando disponíveis. A chave do cache é o hash de (parâmetros, prompt).
   A [reprodução por execução](#82-reprodução-de-uma-execução-com-llm) verifica o histórico a partir
   dessas respostas.
-- **Versões de prompt:** `PROMPT_VERSION = 4` (surto), `PROMPT_VERSION_GERAL = 5`, `REFLEXAO_VERSION = 1`.
+- **Versões de prompt:** `PROMPT_VERSION = 4` (surto), `PROMPT_VERSION_GERAL = 6` (6: ações de convívio,
+  justiça e ciclo de vida), `REFLEXAO_VERSION = 1`.
   Mudou um texto de prompt? Suba a versão.
 
 ## 7. Cenários
@@ -277,11 +346,12 @@ Mede, sem rodar a sociedade inteira, se um modelo e um prompt fazem cada persona
 Métricas: espalhamento entre sombrias e boas, falso alarme no dia comum, moralização e a mudança da mãe comum entre
 o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md).
 
-## 11. Testes (`python -m pytest -q`: 188)
+## 11. Testes (`python -m pytest -q`: 218)
 
 | Arquivo | Testes | O que garante |
 |---|---|---|
 | `test_cenarios.py` | 40 | Todos os cenários rodam e são determinísticos; conservação da comida; portões; meteoro; JSON; nada proibido nos prompts |
+| `test_vida.py` | 22 | Idades e teto, velhice, aposentadoria e primeiro emprego, criança que cresce, nascimentos só quando os dois querem, casal idoso ou do mesmo sexo sem filhos, teto de filhos, relações que mudam, notícia pela fala, ferimentos, prender, fugir, soltar, confiscar, expulsar, punir, casar e separar, reações variadas, conservação da comida, sem vazar morte não vista |
 | `test_psique.py` | 22 | Traços, retratos, família, cuidado, perda por percepção física, fala como relato, órfãos, reflexão e liberdade de escolha |
 | `test_contrato_servidor.py` | 22 | Contrato do Studio, requisições concorrentes, isolamento e ciclo de vida das sessões |
 | `test_invariantes.py` | 16 | Leis do surto: mortos não agem, registro append-only, determinismo, sem vazamento |
