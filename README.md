@@ -2,6 +2,7 @@
 
 Laboratório de universos simulados com agentes de IA autônomos. **Todo o trabalho fica na branch `main`.**
 
+- **[Central de documentação e pesquisas](docs/README.md)**: índice único de arquitetura, informativos, pesquisas e roadmap.
 - [`PLANO.md`](PLANO.md): visão e plano do projeto.
 - [`PROXIMO_PASSO.md`](PROXIMO_PASSO.md): **estado atual**: o que está pronto, o que já rodou com IA de verdade e o que falta.
 - [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md): como o sistema funciona, módulo por módulo.
