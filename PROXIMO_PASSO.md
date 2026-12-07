@@ -68,9 +68,15 @@ testes da base `d993c6e`. O primeiro incremento cobre falhas de decisão da LLM.
 a delegação indevida ao mock no surto e na sociedade, a interrupção da simulação com resposta nula e a
 necessidade de aguardar uma nova decisão válida para retomar plano ou rotina.
 
-O próximo incremento começa pelo árbitro de ações livres. Reproduzir casos de negação, hipótese, citação,
-alvo ausente ou ambíguo e efeito físico rejeitado. Em seguida, separar intenção, tentativa e efeito no motor
-preservando os testes e o contrato de replay. Planejamento persistente e reprodução exata continuam pendentes.
+O commit `cafd0c0` foi publicado direto na main após a [CI do PR #1](https://github.com/Fomes1574/Treinamento-i.a/actions/runs/47724018764),
+que aprovou 132 testes com Python 3.11 e Chromium. Localmente, 131 testes passaram com Python 3.12, sem o teste
+de navegador. Os novos casos usam clientes simulados. Falta validar a recuperação com Ollama no PC de referência.
+
+O próximo incremento começa pelo árbitro de ações livres. No cenário `muro`, reproduzimos em memória casos de
+negação, hipótese e citação que alteraram a resistência do muro. Fora de alcance, a ação livre retornou sucesso
+mesmo com o efeito recusado. Transformar esses casos em regressões, reproduzir alvos ausentes ou ambíguos e
+separar intenção, tentativa e efeito preservando o contrato de replay. Planejamento persistente e reprodução
+exata continuam pendentes.
 
 ### 4.1. Rodar a bancada no PC do usuário
 
