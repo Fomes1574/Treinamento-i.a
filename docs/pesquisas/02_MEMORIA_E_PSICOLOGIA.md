@@ -34,3 +34,11 @@ Métricas: precisão de recuperação, origem rastreável, vazamento de estado o
 - LightMem (ACL 2026), recuperação com orçamento: https://aclanthology.org/2026.acl-long.588/
 - HeLa-Mem (ACL 2026), organização episódica e semântica: https://aclanthology.org/2026.acl-long.625/
 - Infusing Theory of Mind into Socially Intelligent LLM Agents (preprint, 2025): https://arxiv.org/abs/2509.22887
+
+## Comparação dos experimentos do Mini Sociedade em 21/12/2026
+
+Na [sala de aula](https://youtu.be/wL8YLOiLSrE), o autor descreve dez rodadas com personalidades diferentes para Lia. Sorteia autoconfiança, timidez e vontade de agradar. Oito colegas respondem antes dela. Resposta privada e presença de um colega dissidente mudam a pressão social. Distinguir a crença privada da resposta pública permite medir conformidade sem presumir que concordância significa convicção.
+
+No [episódio do caderno](https://youtu.be/C7qMSnxAVO8?t=295), o autor descreve ficha, biografia anterior, grupos e histórico diário, além de indicadores coletivos. O perfil sorteado para quem encontra o objeto é específico desse experimento. No [abastecimento](https://youtu.be/4B_Py4L0mYQ), o criador relata pares com moradores, chuvas e eventos externos equivalentes, variando o aviso inicial. Segundo seu relato, a represa secou em 8 de 10 controles e em nenhuma das dez cidades avisadas. Mesmo com a perda posterior de crédito do aviso, a infraestrutura construída permanece. Os resultados são do simulador do canal. As fontes públicas consultadas não permitem reconstruir o código, os pesos das variáveis ou quantas chamadas a modelos ocorrem por habitante.
+
+**Aplicação proposta.** Manter estados do mundo e compromissos em andamento quando muda o tema do experimento. Representar separadamente interesse próprio, confiança de A em B, crença de A em determinada afirmação, resposta pública e ação material. Uma compra pode atender ao próprio morador ou a um dependente. Registrar a motivação declarada como relato e o resultado físico pelo motor. Testar pares com a mesma população e a mesma sequência externa, registrar por quem o aviso chegou e avaliar decisões e recursos ao longo do tempo, inclusive quando não houver divergência. Sem nova execução de Ollama nesta pesquisa.
