@@ -267,6 +267,48 @@
   }
 
   /* ------------------------------------------------------- gráfico do censo */
+  function salvarCenso() {
+    const frame = frameNow();
+    if (!frame) return;
+    const r = run(), census = frame.censo;
+    const rows = isSoc(r)
+      ? [['Vivos', census.human, '#98e2c8'], ['Mortos', census.dead + census.destroyed, '#a8b8c3']]
+      : [['Humanos', census.human, '#98e2c8'], ['Infectados', census.incubating, '#e2bf85'],
+         ['Atacantes', census.zombie, '#e78e82'], ['Mortos', census.dead + census.destroyed, '#a8b8c3']];
+    const image = document.createElement('canvas');
+    image.width = 960;
+    image.height = 226 + 68 * rows.length;
+    const ctx = image.getContext('2d');
+    ctx.fillStyle = '#13232c';
+    ctx.fillRect(0, 0, image.width, image.height);
+    ctx.fillStyle = '#98e2c8';
+    ctx.font = '600 21px system-ui';
+    ctx.fillText('GENESIS   /   CENSO', 44, 52);
+    ctx.fillStyle = '#ecf3ef';
+    ctx.font = '600 38px system-ui';
+    ctx.fillText(runLabel(r), 44, 112, 870);
+    ctx.font = '24px system-ui';
+    ctx.fillStyle = '#b0c3cd';
+    ctx.fillText('Turno ' + frame.t + '   ·   Semente ' + r.meta.semente, 44, 157);
+    const total = rows.reduce((sum, row) => sum + row[1], 0);
+    rows.forEach(([name, value, color], index) => {
+      const y = 215 + 68 * index;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = color;
+      ctx.fillText(name, 44, y);
+      ctx.textAlign = 'right';
+      ctx.fillText(String(value), 916, y);
+      ctx.fillStyle = '#263943';
+      ctx.fillRect(44, y + 12, 872, 8);
+      ctx.fillStyle = color;
+      ctx.fillRect(44, y + 12, 872 * value / Math.max(1, total), 8);
+    });
+    const link = document.createElement('a');
+    link.download = 'genesis-censo-s' + r.meta.semente + '-t' + frame.t + '.png';
+    link.href = image.toDataURL('image/png');
+    link.click();
+  }
+
   function drawCensus() {
     const c = document.getElementById('censusCanvas');
     if (!c) return;
@@ -484,7 +526,7 @@
       '<div class="overlay">' + tag(ART ? 'ARTE BLENDER · MAPA DO MOTOR' : 'MAPA SIMPLIFICADO') + '</div></div>' +
       '<div class="timebar"><div class="row between"><div class="row"><button class="btn primary" data-obs="play" id="obsPlay">' + icon(O.playing ? 'pause' : 'play') + (O.playing ? 'Pausar' : 'Reproduzir') + '</button><button class="btn ghost" data-obs="back" title="Turno anterior">−1</button><button class="btn ghost" data-obs="step">' + icon('step') + 'Turno</button><button class="btn ghost" data-obs="reset">' + icon('reset') + 'Início</button></div><div class="row">' + [1, 2, 5, 12].map(n => '<button class="btn ' + (O.speed === n ? 'active' : '') + '" data-obs-speed="' + n + '">' + n + '×</button>').join('') + '</div></div>' +
       '<input aria-label="Linha do tempo" id="obsTimeline" type="range" min="0" max="' + Math.max(0, frames().length - 1) + '" value="' + O.fi + '">' +
-      '<canvas id="censusCanvas" class="census" aria-label="Censo ao longo do tempo"></canvas><div class="row between"><small class="obs-key">' + (isSoc(r) ? '<i style="background:#5fae98"></i>vivos <i style="background:#5d6870"></i>mortos ' + uni(r).indicadores_destaque.slice(0, 4).map((k, ci) => '<i style="background:' + IND_COLORS[ci] + ';height:2px"></i>' + esc(indLabel(k))).join(' ') + ' <span class="muted">(cada linha na sua escala)</span>' : '<i style="background:#5fae98"></i>humanos <i style="background:#c9a46a"></i>infectados <i style="background:#c8695f"></i>atacantes <i style="background:#5d6870"></i>mortos <i style="background:#95c4eb;height:2px"></i>abrigados') + '</small><small id="obsFrames">' + framesNote() + '</small></div></div></section>' +
+      '<canvas id="censusCanvas" class="census" aria-label="Censo ao longo do tempo"></canvas><div class="row between"><small class="obs-key">' + (isSoc(r) ? '<i style="background:#5fae98"></i>vivos <i style="background:#5d6870"></i>mortos ' + uni(r).indicadores_destaque.slice(0, 4).map((k, ci) => '<i style="background:' + IND_COLORS[ci] + ';height:2px"></i>' + esc(indLabel(k))).join(' ') + ' <span class="muted">(cada linha na sua escala)</span>' : '<i style="background:#5fae98"></i>humanos <i style="background:#c9a46a"></i>infectados <i style="background:#c8695f"></i>atacantes <i style="background:#5d6870"></i>mortos <i style="background:#95c4eb;height:2px"></i>abrigados') + '</small><button type="button" class="btn ghost" data-obs="salvarCenso">Salvar censo em PNG</button><small id="obsFrames">' + framesNote() + '</small></div></div></section>' +
       '<aside class="inspector"><section class="panel pad" id="obsInspector">' + inspectorHTML() + '</section><section class="panel pad" id="obsTimelineBox">' + timelineHTML() + '</section></aside></div>' +
       '<section class="panel pad" style="margin-top:14px"><div class="row between"><h3>Motor local</h3>' + tag(O.live ? 'CONECTADO' : 'SÓ REPLAY', O.live ? 'ready' : 'pending') + '</div>' + liveForm() + '</section>';
   }
@@ -619,6 +661,7 @@
       case 'step': stopObs(); if (O.live && O.fi >= frames().length - 1 && !run().concluida) { liveStep(1).then(() => { seek(frames().length - 1); render(); }); } else { seek(O.fi + 1); render(); } break;
       case 'back': stopObs(); seek(O.fi - 1); render(); break;
       case 'reset': stopObs(); O.fi = 0; render(); break;
+      case 'salvarCenso': salvarCenso(); break;
       case 'zoomIn': O.zoom = Math.min(4, O.zoom * 1.25); drawWorld(); break;
       case 'zoomOut': O.zoom = Math.max(.6, O.zoom / 1.25); if (O.zoom <= 1) O.pan = [0, 0]; drawWorld(); break;
       case 'fit': O.zoom = 1; O.pan = [0, 0]; drawWorld(); break;

@@ -64,6 +64,11 @@ async function setTimeline(page, v) {
 async function staticSuite(browser) {
   console.log('\n[1] Modo arquivo (file://), replays embutidos');
   const { page, errors } = await openPage(browser, 'file://' + path.join(ROOT, 'studio', 'index.html'));
+  const video = page.locator('.hero-art video');
+  await video.evaluate(el => el.play());
+  await page.waitForFunction(() => document.querySelector('.hero-art video').currentTime > 0);
+  check(await video.evaluate(el => el.videoWidth === 960 && el.duration >= 3.9), 'transição Blender reproduz localmente');
+  await video.evaluate(el => el.pause());
   const pagesList = ['home', 'new', 'world', 'training', 'agents', 'models', 'results', 'architecture'];
   for (const p of pagesList) {
     await page.click('[data-page=' + p + ']');
@@ -73,6 +78,13 @@ async function staticSuite(browser) {
     await page.screenshot({ path: path.join(OUT, 'pagina_' + p + '.png'), fullPage: p !== 'world' });
   }
   await page.click('[data-page=world]'); await page.waitForTimeout(900);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.click('[data-obs=salvarCenso]'),
+  ]);
+  const png = fs.readFileSync(await download.path());
+  check(download.suggestedFilename().endsWith('.png') && png.toString('ascii', 1, 4) === 'PNG'
+    && png.readUInt32BE(16) === 960, 'imagem do censo exportada em PNG');
   let d = await dbg(page);
   check(d.frames > 400, 'replay carregado com ' + d.frames + ' quadros');
   check(d.art && d.image, 'arte do Blender carregada');
