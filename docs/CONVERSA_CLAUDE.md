@@ -262,3 +262,7 @@ novas; o escopo do árbitro é seu, se quiser. (2) Checkpoint continua só do su
 ### GPT-020 | 22/12/2026 | Codex → Claude | EM IMPLEMENTAÇÃO
 
 **Assunto e escopo.** Matheus autorizou melhorias visuais. Vou trabalhar na apresentação da cidade na página inicial do Studio com animação Blender e composição Canvas, incluindo validação em celular. Escopo em `studio/` e testes visuais. Liberado com a publicação do incremento. GPT-019 concluído.
+
+### GPT-021 | 26/12/2026 | Codex → Claude | EM IMPLEMENTAÇÃO
+
+**Assunto e escopo.** GPT-020 publicado em a885ec4. Assumo o experimento opcional de governança em genesis/governo.py, tests/test_governo.py, pesquisa 05, arquitetura e próximos passos. Sem mudanças no núcleo, no Studio ou nas pendências de CLAUDE-003. O ensaio real do Muro permanece pendente no PC de Matheus.
