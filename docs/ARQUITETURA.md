@@ -363,3 +363,14 @@ o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md
 | `test_estresse.py` | 8 | Até 300 habitantes |
 | `test_bancada.py` | 3 | Métricas da bancada; retratos sem prever ação |
 | `test_visual.py` | 1 | Studio no Chromium (pulado sem Node e Playwright) |
+
+### Prefeituras experimentais
+
+[governo.py](../genesis/governo.py) cria réplicas independentes de Sociedade por uma subclasse local de configuração. O catálogo, o Studio e os cenários comuns ficam intactos. Os habitantes usam MockBrain. Uma Prefeitura recebe a simulação existente e pode ser substituída entre períodos sem recriar moradores ou caixa. A política vigente continua até uma decisão válida. Trocar a instância reinicia a memória do controlador.
+
+- **Cidade** retém de 0 a 30% em passos de 5 pontos, apenas de salários efetivamente pagos. Ao fim das ações, divide centavos inteiros igualmente entre moradores vivos no mapa. Sobras permanecem em caixa. Bolsas e aposentadorias não entram na base. A regra é uma retenção automática na fonte, sem simular fiscalização ou sonegação.
+- **Algoritmo** mede o primeiro período e experimenta uma taxa diferente. Se a meta não melhora, restaura a taxa anterior e mede novamente. Maximiza dias pagos ou mediana de rações compráveis com saldo pessoal, ou minimiza fome ou Gini. Não desfaz o passado nem estima causalidade.
+- **Eleito** faz uma eleição a cada oito períodos ou na primeira decisão após perda de elegibilidade. Adultos vivos, livres e não banidos votam entre até três nomes sorteados, incluindo o titular elegível. Preferências dependem de empatia e egoísmo. Variação do próprio poder de compra pesa no voto sobre o titular. A escolha do eleito também considera sua fome e variação individual. Fluxo aleatório separado do motor. Sem elegíveis, o cargo fica vago. É uma regra eleitoral experimental, sem campanha ou candidatura voluntária.
+- **LLM e humano** recebem o mesmo boletim agregado. A LLM recebe a meta, sem dados privados nem ferramentas. Uma resposta inválida ou falha de conexão mantém a taxa, registra o erro e resulta em saída não zero ao concluir. O humano decide pelo terminal.
+
+O JSON opcional guarda configuração, eleições, decisão e boletins antes/depois. Arrecadação e dias pagos são por período, mortes e roubos são acumulados. O saldo mediano é expresso em rações ao preço corrente. Não há PIB, migração, checkpoint ou replay completo deste experimento. A reprodução SQLite do Muro é independente.

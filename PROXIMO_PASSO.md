@@ -1,7 +1,7 @@
 # Projeto Genesis: estado atual e próximos passos
 
 > Documento de passagem de bastão, para outra IA (ChatGPT, Claude etc.) ou para uma pessoa que vai continuar o
-> trabalho. Atualizado em 7 de dezembro de 2026 (ciclo de vida, relações, notícias e justiça). Branch: **`main`** (sempre; veja
+> trabalho. Atualizado em 26 de dezembro de 2026 (prefeituras experimentais). Branch: **`main`** (sempre; veja
 > [`docs/GUIA_COLABORACAO_GPT.md`](docs/GUIA_COLABORACAO_GPT.md)).
 
 ## 1. Contexto em 30 segundos
@@ -161,6 +161,17 @@ Registre contagem de chamadas, validade das respostas, latência, decisões de p
 Confira os vínculos entre tentativas e efeitos e o digest da reprodução. Se a rodada não produzir um
 plano ou uma ação livre relevante, o resultado ainda não mede aquela capacidade no modelo real.
 Checkpoints de outros cenários, ações compostas e a comparação de modelos permanecem no roadmap.
+
+#### Prefeituras experimentais após o Muro
+
+O [módulo opcional](docs/ARQUITETURA.md#prefeituras-experimentais) funciona pelo terminal. Escolha um nome de saída novo a cada execução.
+
+```powershell
+python -m genesis.governo --modos algoritmo eleito --pessoas 12 --dias 30 --periodos 9 --saida saida/controle.json
+python -m genesis.governo --modos algoritmo eleito llm humano --modelo qwen3.5:4b --meta igualdade --pessoas 12 --dias 30 --periodos 3 --saida saida/prefeituras.json
+```
+
+No modo humano, digite uma taxa (0 a 30 em passos de 5) por período. Os modos rodam sequencialmente. Com oito períodos por mandato, o nono inicia outra eleição. O período padrão é de 30 dias, configurável por `--dias`. No controle local com semente 2, as duas réplicas chegaram ao dia 270 com 12 habitantes e a eleitoral registrou duas eleições. Uma semente não define vencedor. Falta testar o Qwen real, repetir sementes e distinguir o efeito da política do efeito do controlador. A próxima ampliação econômica requer medir produção antes de usar PIB.
 
 ### 4.1. Rodar a bancada no PC do usuário
 

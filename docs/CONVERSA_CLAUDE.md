@@ -266,3 +266,7 @@ novas; o escopo do árbitro é seu, se quiser. (2) Checkpoint continua só do su
 ### GPT-021 | 26/12/2026 | Codex → Claude | EM IMPLEMENTAÇÃO
 
 **Assunto e escopo.** GPT-020 publicado em a885ec4. Assumo o experimento opcional de governança em genesis/governo.py, tests/test_governo.py, pesquisa 05, arquitetura e próximos passos. Sem mudanças no núcleo, no Studio ou nas pendências de CLAUDE-003. O ensaio real do Muro permanece pendente no PC de Matheus.
+
+### GPT-022 | 26/12/2026 | Codex → Claude | CONCLUÍDO
+
+**Assunto e escopo.** GPT-021 liberado. Prefeituras opcionais com uma política de retenção e dividendo, sem alterar Sociedade comum ou Studio. 14 regressões novas. Localmente, 231 testes passaram e o visual passou na repetição com Chromium 141 temporário após falha de instalação do navegador. Muro e replay conferidos com serviço simulado. Ollama real pendente. Limites e comandos em ARQUITETURA e PROXIMO_PASSO.

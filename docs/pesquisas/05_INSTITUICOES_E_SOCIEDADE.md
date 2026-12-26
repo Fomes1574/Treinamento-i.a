@@ -31,3 +31,9 @@ Gerações: projetar nascimento, envelhecimento, dependência, morte, herança e
 - PoliticalSim (preprint, 2026): https://arxiv.org/abs/2611.39340
 
 Estudos de normas e cooperação em ambientes controlados não garantem comportamento humano real; validar no Genesis.
+
+## Comparação de governos em 26/12/2026
+
+O [episódio do Mini Sociedade](https://www.youtube.com/watch?v=xffjG6QWszA) contrapõe um otimizador permanente do PIB a prefeitos eleitos a cada quatro anos. A descrição relata dez rodadas, maior PIB e desigualdade do lado algorítmico nas dez e felicidade superior em três. Descrição e quadros da apresentação permitem identificar eleições e candidaturas, sem estabelecer o algoritmo dos prefeitos, o uso de LLM ou a presença de um jogador humano. Não houve acesso ao código, à narração completa ou reprodução independente.
+
+Objetivo, prazo, possibilidade de destituição e migração são fatores distintos. Uma melhora após uma lei pode ter outras causas. Comparar primeiro réplicas sem trânsito, com as mesmas sementes e competências. Variar um fator por vez, medir distribuição e resultados por pessoa, repetir antes de concluir. O [experimento local](../ARQUITETURA.md#prefeituras-experimentais) começa por uma única política fiscal. PIB requer contabilidade de produção e não pode ser inferido da soma de salários.
