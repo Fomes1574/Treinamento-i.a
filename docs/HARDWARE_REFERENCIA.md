@@ -21,7 +21,7 @@ O usuário demonstrou interesse em ampliar a RAM para 32 GB ou 64 GB, mas não c
 
 - Custo de software e API zero para o perfil local; eletricidade e armazenamento não estão incluídos.
 - Usar um modelo local compartilhado entre agentes. Não duplicar pesos por habitante.
-- Começar com Qwen3.5 4B quantizado, contexto 4096 e uma requisição concorrente; comparar Qwen3 8B e outras alternativas após medir. Ver [pesquisa](../reports/PESQUISA_IA_LOCAL_CUSTO_ZERO.md).
+- Começar com Qwen3.5 4B quantizado, contexto 6144 (padrão do motor; ajuste com `GENESIS_NUM_CTX`) e uma requisição concorrente; comparar Qwen3 8B e outras alternativas após medir. Ver [pesquisa](../reports/PESQUISA_IA_LOCAL_CUSTO_ZERO.md).
 - Priorizar pequenas populações para LLM real (5–10 habitantes). 30+ somente após medir.
 - Não carregar simultaneamente um treino pesado e um LLM que ocupe toda a VRAM.
 - A interface e a renderização devem possuir opções de qualidade e orçamento de recursos, e não comprometer a inferência. Blender é ferramenta de autoria de arte, não dependência obrigatória durante a execução.
@@ -46,8 +46,8 @@ Não executar benchmarks como se já houvesse resultados medidos. Registrar vers
 
 ## Perfis sugeridos (hipóteses)
 
-- **Econômico:** modelo 2–4B Q4, contexto 2048–4096, 5 agentes.
-- **Equilibrado:** 4B Q4, contexto 4096, 10 agentes, cognição por evento e cooldown.
+- **Econômico:** modelo 2–4B Q4, contexto 4096 só em cenários simples (os prompts da cidade e do Muro, estimados em cerca de 3.000 tokens, podem ser cortados), 5 agentes.
+- **Equilibrado:** 4B Q4, contexto 6144, 10 agentes, cognição por evento e cooldown.
 - **Qualidade:** 8–9B quantizado, contexto curto, 5–10 agentes, validar offload/VRAM.
 - **Escala:** rotinas algorítmicas + cognição seletiva; aumentar apenas com benchmarks.
 - **Treinamento:** ambientes simples CPU primeiro; GPU para políticas neurais quando necessário. QLoRA apenas em teste isolado após validação de compatibilidade.

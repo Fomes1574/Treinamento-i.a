@@ -16,6 +16,7 @@ A literatura de agentes generativos favorece memória, planejamento e resoluçã
 | 06 | [Escala, persistência e segurança](06_ESCALA_E_PERSISTENCIA.md) | Núcleo validado |
 | 07 | [Voz e aprendizado real](07_VOZ_E_APRENDIZADO.md) | Interfaces e habilidades estáveis |
 | 08 | [Roadmap e critérios de aceitação](08_ROADMAP_E_ACEITACAO.md) | Consolidação |
+| 09 | [Vida urbana e comparações](09_VIDA_URBANA_E_COMPARACOES.md) | Cenários de sociedade |
 
 A correção de problemas de integridade, concorrência e reprodutibilidade deve começar cedo, mesmo que a otimização para milhares de agentes fique para depois. Os capítulos consolidam o relatório da pesquisa aprofundada; links diretos substituem citações da conversa. Adições de contratos e critérios de aceitação são propostas de engenharia para orientar o Claude.
 
