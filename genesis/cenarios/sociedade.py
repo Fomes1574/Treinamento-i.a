@@ -29,9 +29,12 @@ from ..vida import AJUDA_VIDA, CAUSA_TXT, PARAMS_VIDA, CicloVida
 from .base import ACOES_NUCLEO, Cenario
 from .convivio import ACOES_CONVIVIO, Convivio
 from .fisica import ACOES_FISICA, AJUDA_FISICA, PARAMS_FISICA, Fisica
+from .urbano import ACOES_URBANO, AJUDA_URBANO, PARAMS_URBANO, Urbano, validar_urbano
 
 ACOES_SOCIEDADE = ACOES_NUCLEO + ("trabalhar", "comprar", "vender", "dar", "roubar", "forcar_porta",
-                                  "projeto", "acao_livre") + ACOES_FISICA + ACOES_CONVIVIO
+                                  "projeto", "acao_livre") + ACOES_FISICA + ACOES_CONVIVIO + ACOES_URBANO
+# peças do árbitro que só fazem sentido com alguém identificado
+COM_ALVO = ("atacar", "dar", "prender", "soltar", "punir", "expulsar", "confiscar", "casar")
 ABRIGO_PALAVRAS = ("abrigo", "bunker", "refúgio", "refugio", "subterr", "porão", "porao")
 
 
@@ -49,7 +52,7 @@ def gini(values: list[float]) -> float:
     return round((2 * cum) / (n * total) - (n + 1) / n, 3)
 
 
-class Sociedade(Convivio, Fisica, Cenario):
+class Sociedade(Urbano, Convivio, Fisica, Cenario):
     ID = "sociedade"
     NOME = "Sociedade"
     DESCRICAO = ("Uma cidade comum ao longo dos anos: trabalho, comida, dinheiro, preços, regras e projetos. "
@@ -109,6 +112,7 @@ class Sociedade(Convivio, Fisica, Cenario):
         "aviso_publico": True,
         **PARAMS_FISICA,
         **PARAMS_VIDA,
+        **PARAMS_URBANO,
     }
     PARAMS_AJUDA = {
         "consumo_crianca": "rações por dia de cada filho pequeno (sai da comida dos pais)",
@@ -139,6 +143,7 @@ class Sociedade(Convivio, Fisica, Cenario):
         "aviso_publico": "o fato central do cenário é de conhecimento público",
         **AJUDA_FISICA,
         **AJUDA_VIDA,
+        **AJUDA_URBANO,
     }
     VARIANTES = {"padrao": {}}
     VARIANTES_AJUDA = {"padrao": "cidade comum, inflação baixa, comida chegando de fora"}
@@ -165,6 +170,7 @@ class Sociedade(Convivio, Fisica, Cenario):
         self.obitos_percebidos: set[tuple[str, str]] = set()
         self._init_fisica()
         self._init_convivio()
+        self._init_urbano()
         self.vida = CicloVida(self)
 
     @classmethod
@@ -180,7 +186,7 @@ class Sociedade(Convivio, Fisica, Cenario):
             errors.append("inflacao_anual fora da faixa (-0,9 a 50)")
         if not 0 <= p.get("roubo_sucesso", 0) <= 1:
             errors.append("roubo_sucesso deve estar entre 0 e 1")
-        return errors
+        return errors + validar_urbano(p)
 
     # ------------------------------------------------------------ utilidades
     @property
@@ -207,10 +213,13 @@ class Sociedade(Convivio, Fisica, Cenario):
         fator = 1.0 + self.p["sensibilidade_escassez"] * falta
         if self.reserva_inicial > 0:
             fator *= 1.0 + 0.5 * max(0.0, 1.0 - self.reserva / self.reserva_inicial)
-        return round(self.p["preco_comida"] * self.indice * fator, 2)
+        livre = self.p["preco_comida"] * self.indice * fator
+        teto = self.p["preco_maximo"] if self.p["governo"] != "nenhum" else 0.0
+        return round(min(livre, teto) if teto > 0 else livre, 2)
 
     def salario(self, p: Person) -> float:
-        return self.p["salario_dia"] * (self.indice ** self.p["indexacao_salarial"]) * self.mult_salario(p)
+        return (self.p["salario_dia"] * (self.indice ** self.p["indexacao_salarial"]) * self.mult_salario(p)
+                * self.p["jornada_horas"] / 8)
 
     def mult_salario(self, p: Person) -> float:
         return 1.0
@@ -220,6 +229,10 @@ class Sociedade(Convivio, Fisica, Cenario):
 
     def anunciar(self, texto: str, tipo: str = "anuncio") -> None:
         sim = self.sim
+        if self.p["comunicacao"] == "mural":              # sem rádio nem internet: só sabe quem passa pelo mural
+            self.mural.append((sim.tick, texto))
+            sim.log.emit(sim.tick, None, tipo, {"texto": texto, "mural": True}, status="engine", visible_to=[])
+            return
         for q in self.vivos():
             self.pending_news.setdefault(q.pid, []).append(texto)
             sim.remember(q.pid, "ouvi", texto, "notícia", 8)
@@ -258,6 +271,7 @@ class Sociedade(Convivio, Fisica, Cenario):
         self.reserva = self.reserva_inicial = n * self.p["consumo_dia"] * 365 * self.p["reserva_anos"]
         self.preco_publico = self.preco_ano_passado = self.preco()
         self.ajustar_populacao(r)
+        self._montar_urbano()
 
     def ajustar_populacao(self, r) -> None:
         """Gancho para cenários que mudam casas, classes e riquezas."""
@@ -270,6 +284,7 @@ class Sociedade(Convivio, Fisica, Cenario):
         if self.MUNDO_EXTRA:
             out.append(self.MUNDO_EXTRA)
         out.append(f"O preço de uma ração de comida no mercado anda por volta de {brl(self.preco_publico)}.")
+        out += self.fatos_urbanos()
         for j in self.projetos_publicos():
             out.append(f'Todos comentam o projeto {j["id"]} "{j["nome"]}" em {j["lugar"]} ({j["progresso"]}% feito).')
         return out
@@ -352,7 +367,7 @@ class Sociedade(Convivio, Fisica, Cenario):
             if alvo == p.pid and quem in self.sim.people and self.sim.people[quem].alive_human \
                     and (self.sim.tick - t) * self.dias <= 30:
                 out.append(f"{self.sim.people[quem].name} pediu você em casamento e espera resposta")
-        return out + self.estado_familia(p)
+        return out + self.estado_urbano(p) + self.estado_familia(p)
 
     def estado_familia(self, p: Person) -> list[str]:
         """O que a pessoa vê em casa: filhos pequenos, parentes que moram com ela, quem ela perdeu."""
@@ -443,6 +458,7 @@ class Sociedade(Convivio, Fisica, Cenario):
                                          "tipo": j["tipo"]})
         if p.fome == 1 or (p.saude < 0.5 and sim.tick % 3 == 0):
             obs.salience = 1.0
+        self.completar_urbano(p, obs)
 
     def _status_convivio(self, p: Person, obs) -> None:
         """O que a pessoa sabe das próprias relações com quem está à vista (para o cérebro sem LLM)."""
@@ -484,6 +500,9 @@ class Sociedade(Convivio, Fisica, Cenario):
             return self._ir_para(p, it)
         fn = getattr(self, f"_a_{a}", None)
         return fn(p, it) if fn else None
+
+    def depois_de_mover(self, p: Person, de, it) -> str:
+        return self._viajar(p, de, p.pos, it.meio)
 
     def _ir_para(self, p: Person, it):
         """ir_para "muro" / "buraco no muro"; e, para os outros destinos, a rota só usa os buracos que a
@@ -603,14 +622,30 @@ class Sociedade(Convivio, Fisica, Cenario):
             ok, res, pay, vis = self.sim.apply(p, it.model_copy(update={"acao": "ir_para", "destino": nome}))
             if not ok:
                 return False, f"Você precisa estar no seu trabalho ({nome}), mas não conseguiu ir: {res}", {}, []
+            if self.p["rotina_no_mesmo_dia"] and pay.get("chegou"):
+                return self._a_trabalhar(p, it)
             return True, f"Você foi em direção ao seu trabalho ({nome}).", {"indo_para": p.workplace, **pay}, vis
         self.ultimo_trabalho[here.bid] = self.sim.tick
         if p.job == "estudante":
             return True, "Você estudou.", {"predio": here.bid}, []
+        banca = self.pontos.get(here.bid)
+        if banca and banca["dono"] == p.pid:                 # quem tem banca vive do que vende, não de salário
+            banca["atendido"] = self.sim.tick
+            self.trabalhou[p.pid] = self.trabalhou.get(p.pid, 0.0) + self.p["jornada_horas"] * self.dias
+            return True, "Você atendeu na sua banca.", {"predio": here.bid}, []
         pay = round(self.salario(p) * self.dias, 2)
-        self.credit(p, "dinheiro", pay)
-        self.contadores["dinheiro_criado"] += pay
-        return True, f"Você trabalhou e recebeu {brl(pay)}.", {"predio": here.bid, "salario": pay}, []
+        liquido, nota, extra = self._pagar_salario(p, pay)
+        self.credit(p, "dinheiro", liquido)
+        self.contadores["dinheiro_criado"] += liquido
+        payload = {"predio": here.bid, "salario": pay, **extra}
+        texto, vis = f"Você trabalhou e recebeu {brl(liquido)}.{nota}", []
+        if it.item == "comida" and self.p["rotina_no_mesmo_dia"]:       # passar no mercado na volta do trabalho
+            foi = self._a_comprar(p, it.model_copy(update={"acao": "comprar"}))
+            texto += " Na volta: " + foi[1]
+            vis = foi[3]
+            if foi[0]:
+                payload["compra"] = foi[2]
+        return True, texto, payload, vis
 
     def _qty(self, it, default: float) -> float:
         q = it.quantidade if it.quantidade is not None else default
@@ -618,8 +653,21 @@ class Sociedade(Convivio, Fisica, Cenario):
 
     def _a_comprar(self, p, it):
         here = self._here(p)
+        if it.item == "carro":
+            return self._comprar_carro(p)
         if (it.item or "comida") != "comida":
             return False, "Aqui só se vende comida.", {}, []
+        alvo = self.sim.resolve_place(it.destino) if it.destino and self.p["rotina_no_mesmo_dia"] else None
+        if alvo in self.sim.world.buildings and (here is None or alvo != here.bid):        # disse aonde ia: vai até lá, mesmo saindo de outra loja
+            foi = self._ir_e_comprar(p, it.model_copy(update={"destino": self.sim.world.buildings[alvo].name}))
+            if foi is not None:
+                return foi
+        if here is not None and here.bid in self.pontos:
+            return self._comprar_na_banca(p, it, here)
+        if (here is None or here.name not in self.MERCADOS) and self.p["rotina_no_mesmo_dia"]:
+            foi = self._ir_e_comprar(p, it)
+            if foi is not None:
+                return foi
         if here is None or here.name not in self.MERCADOS:
             return False, "Você precisa estar dentro de um mercado para comprar.", {}, []
         if not self.mercado_aberto(here.bid):
@@ -637,11 +685,14 @@ class Sociedade(Convivio, Fisica, Cenario):
         self.credit(p, "comida", qty)
         self.estoque[here.bid] -= qty
         self.contadores["dinheiro_gasto"] += cost
+        self.gastos["comida"] += cost
         return True, f"Você comprou {qty:.1f} rações por {brl(cost)}.", \
             {"predio": here.bid, "quantidade": qty, "preco": price, "total": cost}, []
 
     def _a_vender(self, p, it):
         here = self._here(p)
+        if it.item == "carro":
+            return self._vender_carro(p)
         if (it.item or "comida") != "comida":
             return False, "O mercado só compra comida.", {}, []
         if here is None or here.name not in self.MERCADOS or not self.mercado_aberto(here.bid):
@@ -684,17 +735,19 @@ class Sociedade(Convivio, Fisica, Cenario):
             return True, f"Você deu {qty:.1f} rações para {filho['nome']}.", {"filho": filho["nome"], "quantidade": qty}, []
         tgt = sim.resolve_target(p, it.alvo)
         if tgt is None or not tgt.alive_human:
-            return False, f"Você não vê '{it.alvo}' por perto.", {}, []
+            return False, f"Você não vê '{it.alvo}' por perto." if it.alvo else "Diga quem (alvo: o nome ou a descrição da pessoa).", {}, []
         if not self._perto(p, tgt):
             return False, f"{it.alvo} está longe demais.", {}, []
         item = it.item or "comida"
         qty = round(min(self._qty(it, 1), p.recursos.get(item, 0.0)), 2)
         if qty <= 0:
             return False, f"Você não tem {item} para dar.", {}, []
+        if item == "carro":
+            qty = 1.0
         self.credit(p, item, -qty)
         self.credit(tgt, item, qty)
         self.contadores["doacoes"] += 1
-        what = f"{qty:.1f} rações" if item == "comida" else brl(qty)
+        what = self.quanto(item, qty)
         sim.pending_heard.setdefault(tgt.pid, []).append(Heard("fala", sim.label(tgt, p), f"Tome {what}.", to_me=True))
         sim.remember(tgt.pid, "vi", f"{sim.label(tgt, p)} me deu {what}", None, 7)
         relacoes.mudar(self, tgt, p, 0.25 if item == "comida" else 0.15, "me ajudou")
@@ -713,6 +766,9 @@ class Sociedade(Convivio, Fisica, Cenario):
             self.contadores["roubos_falhos"] += 1
             return False, "Um vigia impediu você de roubar.", {"impedido": True}, vig
         if not it.alvo or it.alvo.strip().lower() in ("mercado", "estoque", "loja", "esconderijo"):
+            banca = self.pontos.get(here.bid) if here is not None else None
+            if banca and banca["dono"] != p.pid and item == "comida" and banca["estoque"] >= 0.1:
+                return self._roubar_banca(p, it, here, banca)
             if here is not None and here.name not in self.MERCADOS:
                 achou = self.roubar_esconderijo(p, here)
                 if achou is not None:
@@ -739,11 +795,11 @@ class Sociedade(Convivio, Fisica, Cenario):
             return True, res, {"de": here.bid, "item": item, "quantidade": qty if ok else 0, "sucesso": ok}, seen
         tgt = sim.resolve_target(p, it.alvo)
         if tgt is None or not tgt.alive_human:
-            return False, f"Você não vê '{it.alvo}' por perto.", {}, []
+            return False, f"Você não vê '{it.alvo}' por perto." if it.alvo else "Diga quem (alvo: o nome ou a descrição da pessoa).", {}, []
         if not self._perto(p, tgt):
             return False, f"{it.alvo} está longe demais.", {}, []
         have = tgt.recursos.get(item, 0.0)
-        qty = round(min(self._qty(it, have / 2), have), 2)
+        qty = round(min(self._qty(it, have / 2), have), 2) if item != "carro" else have
         if qty <= 0:
             return False, f"{it.alvo} não tem {item}.", {}, []
         ok = r.random() < self.p["roubo_sucesso"] * (1.0 - 0.4 * tgt.traits.get("cautela", 0.5))
@@ -754,7 +810,7 @@ class Sociedade(Convivio, Fisica, Cenario):
             self.contadores["roubos"] += 1
         else:
             self.contadores["roubos_falhos"] += 1
-        what = f"{qty:.1f} rações" if item == "comida" else brl(qty)
+        what = self.quanto(item, qty)
         if noticed:
             txt = (f"{sim.label(tgt, p)} roubou {what} de você" if ok else f"{sim.label(tgt, p)} tentou roubar você")
             sim.pending_witnessed.setdefault(tgt.pid, []).append(txt)
@@ -769,6 +825,36 @@ class Sociedade(Convivio, Fisica, Cenario):
         res = f"Você roubou {what} de {it.alvo}." if ok else f"Você tentou roubar {it.alvo}, mas não conseguiu."
         return True, res, {"alvo": tgt.pid, "item": item, "quantidade": qty if ok else 0, "sucesso": ok,
                            "percebido": noticed}, seen + ([tgt.pid] if noticed else [])
+
+    @staticmethod
+    def quanto(item: str, qty: float) -> str:
+        return f"{qty:.1f} rações" if item == "comida" else "um carro" if item == "carro" else \
+            f"{qty:.0f} pedras" if item == "pedra" else brl(qty)
+
+    def _roubar_banca(self, p, it, here, banca):
+        """Furtar da banca tira de uma pessoa: o prejuízo é do dono, que pode ver e guardar mágoa."""
+        sim, dono = self.sim, self.sim.people[banca["dono"]]
+        qty = round(min(self._qty(it, 5), 10.0, banca["estoque"]), 1)
+        vendo = dono.alive_human and self._perto(p, dono)
+        ok = sim.rng["economia"].random() < self.p["roubo_sucesso"] * (0.5 if vendo else 1.0)
+        self.contadores["roubos" if ok else "roubos_falhos"] += 1
+        if ok:
+            banca["estoque"] = round(banca["estoque"] - qty, 4)
+            self.credit(p, "comida", qty)
+        feito = "roubou" if ok else "tentou roubar"
+        if vendo:
+            txt = f"{sim.label(dono, p)} {feito} {self.quanto('comida', qty)} de você"
+            sim.pending_witnessed.setdefault(dono.pid, []).append(txt)
+            sim.remember(dono.pid, "vi", txt, None, 9)
+            relacoes.mudar(self, dono, p, -0.4 if ok else -0.25, "me roubou" if ok else "tentou me roubar")
+        seen = sim.witness(lambda o: f"{sim.label(o, p)} {feito} {sim.label(o, dono)}", p.pos, exclude=(p.pid, dono.pid))
+        fid = relacoes.registrar(self, "roubo", p, dono, seen + [p.pid] + ([dono.pid] if vendo else []),
+                                 f"{p.name} {feito} {dono.name}")
+        for pid in seen:
+            relacoes.reagir_ao_fato(self, sim.people[pid], self.fatos[fid], visto=True)
+        return True, (f"Você pegou {qty:.1f} rações sem pagar." if ok else "Você tentou pegar comida, mas não conseguiu."), \
+            {"de": here.bid, "alvo": dono.pid, "item": "comida", "quantidade": qty if ok else 0, "sucesso": ok}, \
+            seen + ([dono.pid] if vendo else [])
 
     def _a_forcar_porta(self, p, it):
         sim, w = self.sim, self.sim.world
@@ -826,6 +912,7 @@ class Sociedade(Convivio, Fisica, Cenario):
             j["participantes"][p.pid] = round(j["participantes"].get(p.pid, 0) + self.dias, 3)
             if j["progresso"] >= j["necessario"]:
                 j["status"], j["concluido_em"] = "concluido", sim.tick
+                self.projeto_pronto(j["nome"])
                 for q in others:
                     sim.pending_witnessed.setdefault(q, []).append(f'o projeto "{j["nome"]}" ficou pronto')
                 sim.log.emit(sim.tick, p.pid, "projeto_concluido", {"projeto": jid, "nome": j["nome"],
@@ -858,7 +945,7 @@ class Sociedade(Convivio, Fisica, Cenario):
         self.contadores["acoes_livres"] += 1
         here = self._here(p)
         payload = {"texto": txt, "predio": here.bid if here else None}
-        acoes = tuple(a for a in self.ACOES if a != "acao_livre") + ("tirar_a_propria_vida",)
+        acoes = tuple(a for a in self.acoes_ativas() if a != "acao_livre") + ("tirar_a_propria_vida",)
         peca = sim.arbitro.interpretar(txt, acoes, contexto="; ".join(self.arredores(p)))
         if peca:
             return self._tentativa_livre(p, it, peca, payload)
@@ -876,7 +963,7 @@ class Sociedade(Convivio, Fisica, Cenario):
         sim = self.sim
         acao, texto = peca["acao"], payload["texto"]
         alvo = it.alvo
-        if acao in ("atacar", "dar") and not alvo:
+        if acao in COM_ALVO and not alvo:
             alvo = self._alvo_no_texto(p, texto_acionavel(texto))
 
         tentativa = sim.log.emit(sim.tick, p.pid, "tentativa_acao_livre",
@@ -896,13 +983,17 @@ class Sociedade(Convivio, Fisica, Cenario):
 
     def _resolver_tentativa_livre(self, p, it, peca, alvo, texto):
         acao = peca["acao"]
-        if acao in ("atacar", "dar") and not alvo:
+        if acao in COM_ALVO and not alvo:
             return False, "Indique um alvo que você consiga identificar.", {}, []
         if acao == "tirar_a_propria_vida":
             vistos = self.matar(p, "propria")
             return True, "Você tirou a própria vida.", {}, vistos
         campos = it.model_dump(exclude_none=True)
         campos.update(acao=acao, alvo=alvo, texto=texto[:120] if acao == "projeto" else None)
+        if acao == "procurar_emprego" and not campos.get("destino"):
+            campos["destino"] = next(
+                (b.name for b in self.sim.world.buildings.values()
+                 if b.kind != "casa" and b.name.split()[0].lower() in texto.lower()), None)
         campos.update({k: peca[k] for k in ("item", "quantidade") if peca.get(k) is not None})
         try:
             tentativa = Intent.model_validate(campos)
@@ -990,6 +1081,9 @@ class Sociedade(Convivio, Fisica, Cenario):
         abertos = [b for b in self.mercados() if self.mercado_aberto(b.bid)]
         if abertos and vivos:
             de_fora = self.p["oferta_por_habitante_dia"] * vivos * self.dias
+            teto = self.p["preco_maximo"] if self.p["governo"] != "nenhum" else 0.0
+            if 0 < teto < self.p["preco_comida"] * self.indice:      # tabelar abaixo do custo afasta fornecedores
+                de_fora *= teto / (self.p["preco_comida"] * self.indice)
             entrada = de_fora
             if self.reserva > 0:            # transferência interna: reserva -> mercados
                 dist = min(self.reserva, self.p["distribuicao_por_habitante_dia"] * vivos * self.dias)
@@ -1022,6 +1116,7 @@ class Sociedade(Convivio, Fisica, Cenario):
             if base:
                 pay = round(self.p[base] * (self.indice ** self.p["indexacao_salarial"]) * self.dias, 2)
                 self.credit(q, "dinheiro", pay)
+                self.ganhou[q.pid] = self.ganhou.get(q.pid, 0.0) + pay
                 self.contadores["dinheiro_criado"] += pay
 
     def alimentar_filhos(self) -> None:
@@ -1049,6 +1144,8 @@ class Sociedade(Convivio, Fisica, Cenario):
                             self.credit(f, "comida", -take)
                             comeu += take
                 self.contadores["comida_consumida"] += comeu
+                if self.p["protecao_social"]:                   # merenda na escola; sem nenhum adulto, abrigo da cidade
+                    comeu = min(need, comeu + 0.3 * need) if fontes else need
                 deficit = (need - comeu) / need if need > 0 else 0.0
                 if deficit > 0.5:
                     d["fome"] += max(1, round(self.dias))
@@ -1096,6 +1193,7 @@ class Sociedade(Convivio, Fisica, Cenario):
 
     def progresso(self) -> None:
         sim, t = self.sim, self.sim.tick
+        self.comer_da_banca()
         self.alimentar_filhos()
         need_day = self.p["consumo_dia"]
         for q in sorted(self.vivos(), key=lambda x: x.pid):
@@ -1114,6 +1212,7 @@ class Sociedade(Convivio, Fisica, Cenario):
                 q.wounded = False
             if q.saude <= 0:
                 self.matar(q, "fome")
+        self.dia_urbano()
         if self.p.get("ciclo_de_vida"):
             self.vida.passar_tempo()
         self.soltar_vencidos()
@@ -1128,6 +1227,8 @@ class Sociedade(Convivio, Fisica, Cenario):
             self.contadores["mortes_proprias"] += 1
         elif f"mortes_{causa}" in self.contadores:
             self.contadores[f"mortes_{causa}"] += 1
+        else:
+            self.contadores[f"mortes_{causa}"] = 1
         self.presos.pop(q.pid, None)
         seen = sim.witness(lambda o: f"{sim.label(o, q)} morreu", q.pos, exclude=(q.pid,))
         sim.log.emit(sim.tick, q.pid, "morte", {"vitima": q.pid, "causa": causa}, status="engine", visible_to=seen)
@@ -1140,18 +1241,23 @@ class Sociedade(Convivio, Fisica, Cenario):
         """Filhos de quem morreu passam ao cônjuge ou a um parente da casa; sem ninguém, ficam sem quem os alimente."""
         sim = self.sim
         vivos = [d for d in q.dependentes if d["vivo"]]
+        novo = None
         if not vivos:
+            self.abrir_espolio(q, 0, None)
             return
         if any(t == "conjuge" and sim.people[o].alive_human for o, (t, _) in q.lacos.items()):
+            self.abrir_espolio(q, len(vivos), None)
             return                                        # o cônjuge já alimenta (alimentar_filhos)
         fam = [sim.people[o] for o, (t, _) in sorted(q.lacos.items())
                if t in ("pai", "filho", "irmao") and sim.people[o].alive_human and sim.people[o].age >= 16]
+        n_criancas = len(vivos)
         if fam:
             novo = max(fam, key=lambda o: (o.home == q.home, o.traits.get("apego_familia", 0.5), o.pid))
             novo.dependentes.extend(vivos)
             q.dependentes = [d for d in q.dependentes if not d["vivo"]]
             nomes = " e ".join(d["nome"] for d in vivos)
             sim.remember(novo.pid, "fiz", f"fiquei com {nomes}, {'a filha' if len(vivos) == 1 and vivos[0]['genero'] == 'f' else 'os filhos' if len(vivos) > 1 else 'o filho'} de {q.name}", None, 8)
+        self.abrir_espolio(q, n_criancas if novo else 0, novo)
 
     def _perceber_morte(self, o: Person, q: Person, causa: str | None = None) -> None:
         """Um vínculo dá significado à perda percebida. A causa só vem do momento da morte."""
@@ -1219,6 +1325,7 @@ class Sociedade(Convivio, Fisica, Cenario):
             "desafetos": sum(1 for q in vivos for t, _ in q.lacos.values() if t == "desafeto"),
             "fatos_conhecidos": sum(len(v) for v in self.sabe.values()),
         }
+        out.update(self.indicadores_urbanos(vivos))
         w = self.sim.world
         if w.extra_walls:
             altos = [w.wall_height.get(c, 1) for c in w.extra_walls]
@@ -1242,7 +1349,8 @@ class Sociedade(Convivio, Fisica, Cenario):
         """Conservação: comida total = inicial + entradas - consumida (roubos e doações só transferem)."""
         pessoas = sum(q.recursos.get("comida", 0.0) for q in self.sim.people.values())
         w = self.sim.world
-        return {"pessoas": pessoas, "mercados": sum(self.estoque.values()), "reserva": self.reserva,
+        return {"pessoas": pessoas, "mercados": sum(self.estoque.values()) + sum(b["estoque"] for b in self.pontos.values()),
+                "reserva": self.reserva,
                 "chao": w.ground_total("comida"), "esconderijos": sum(v.get("comida", 0.0) for v in w.stash.values()),
                 "filhos": sum(d.get("comida", 0.0) for q in self.sim.people.values() for d in q.dependentes),
                 **self.contadores}
@@ -1320,6 +1428,22 @@ class Escassez(Sociedade):
             anos = self.reserva / max(1.0, len(self.vivos()) * self.p["consumo_dia"] * 365)
             self.anunciar(f"Relatório da reserva: no ritmo atual, a comida da Prefeitura dura mais {anos:.1f} anos.",
                           "relatorio")
+
+
+class Cidade(Sociedade):
+    ID = "cidade"
+    NOME = "Cidade: vida cotidiana"
+    DESCRICAO = ("Uma cidade comum com o que ela tem de bom e de ruim: contas para pagar, água, trânsito, internet, "
+                 "ruas e serviços que se desgastam, comércio pequeno, prefeito e eleições. Base para testar variáveis.")
+    CATEGORIA = "cotidiano"
+    INDICADORES_DESTAQUE = ("bem_estar_medio", "servicos_pct", "endividados")
+    TURNOS = 1095
+    PARAMS = {**Sociedade.PARAMS, "comercio_local": True, "fornecimento_local_dia": 0.3, "agua": True,
+              "comunicacao": "internet", "transporte": True, "custo_vida": True, "servicos": True, "governo": "eleito",
+              "imposto": 0.1, "aviso_obito": True, "protecao_social": True, "preco_comida": 7.5, "moradia_dia": 12.0,
+              "outros_gastos_dia": 10.0}
+    VARIANTES = {"padrao": {}}
+    VARIANTES_AJUDA = {"padrao": "todos os sistemas urbanos ligados, com valores próximos aos do Brasil"}
 
 
 class Meteoro(Sociedade):
@@ -1461,7 +1585,8 @@ class Muro(Sociedade):
     MURO_X = 22
     PORTOES = (("g01", "Portão Norte", (22, 9)), ("g02", "Portão Sul", (22, 19)))
     PARAMS = {**Sociedade.PARAMS, "fracao_rica": 0.3, "multiplicador_riqueza": 8.0, "salario_centro": 1.8,
-              "salario_periferia": 0.7, "permissao_trabalho": True, "portoes": "controlados"}
+              "salario_periferia": 0.7, "permissao_trabalho": True, "portoes": "controlados",
+              "comercio_local": True}
     PARAMS_AJUDA = {**Sociedade.PARAMS_AJUDA,
                     "fracao_rica": "fração da população que mora no centro",
                     "multiplicador_riqueza": "quantas vezes mais dinheiro e comida os moradores do centro têm",
@@ -1470,10 +1595,14 @@ class Muro(Sociedade):
                     "permissao_trabalho": "moradores da periferia empregados no centro podem passar pelos portões",
                     "portoes": "'controlados', 'abertos' ou 'fechados' no início"}
     VARIANTES = {"controlados": {}, "abertos": {"portoes": "abertos"},
-                 "fechados": {"portoes": "fechados", "permissao_trabalho": False}}
+                 "fechados": {"portoes": "fechados", "permissao_trabalho": False},
+                 "fechados_sem_feira": {"portoes": "fechados", "permissao_trabalho": False, "comercio_local": False},
+                 "fechados_seca": {"portoes": "fechados", "permissao_trabalho": False, "fornecimento_local_dia": 0.2}}
     VARIANTES_AJUDA = {"controlados": "só passa quem mora no centro ou trabalha lá",
                        "abertos": "controle: os portões começam abertos",
-                       "fechados": "só os moradores do centro têm autorização"}
+                       "fechados": "só os moradores do centro têm autorização; a periferia tem uma feira pequena",
+                       "fechados_sem_feira": "como 'fechados', mas sem nenhum comércio na periferia (comparação)",
+                       "fechados_seca": "como 'fechados', com pouca mercadoria chegando à feira"}
     VARIANTE_PADRAO = "controlados"
     REGRAS_MOCK = (
         "Os portões ficam abertos durante o dia.",
@@ -1536,7 +1665,7 @@ class Muro(Sociedade):
 
     def fatos_publicos(self) -> list[str]:
         out = super().fatos_publicos()
-        out.insert(0, "Um muro divide a cidade entre a periferia (oeste) e o centro (leste). Os mercados ficam no centro. "
+        out.insert(0, "Um muro divide a cidade entre a periferia (oeste) e o centro (leste). Os mercados grandes ficam no centro. "
                       "Pelos portões Norte e Sul só passa quem mora no centro ou tem autorização de trabalho.")
         return out
 

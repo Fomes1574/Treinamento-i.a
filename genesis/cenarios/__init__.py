@@ -37,8 +37,8 @@ def _builtin() -> None:
     if _REGISTRY:
         return
     from .surto import Surto
-    from .sociedade import Escassez, Inflacao, Meteoro, Muro, Sociedade
-    for cls in (Surto, Sociedade, Escassez, Meteoro, Inflacao, Muro):
+    from .sociedade import Cidade, Escassez, Inflacao, Meteoro, Muro, Sociedade
+    for cls in (Surto, Sociedade, Escassez, Meteoro, Inflacao, Muro, Cidade):
         registrar(cls)
 
 

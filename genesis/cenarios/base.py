@@ -103,6 +103,14 @@ class Cenario:
         """Acrescenta notícias, recursos, preços etc. à observação."""
 
     # ------------------------------------------------------------------ ações
+    def acoes_ativas(self) -> list[str]:
+        """Ações possíveis agora neste universo (um sistema desligado não oferece as suas)."""
+        return list(self.ACOES)
+
+    def depois_de_mover(self, p: "Person", de, it) -> str:
+        """Custo e risco de um deslocamento já feito; devolve um complemento do resultado."""
+        return ""
+
     def aplicar(self, p: "Person", it: "Intent"):
         """Ações próprias do cenário. Devolve (ok, resultado, payload, visible_to) ou None."""
         return None

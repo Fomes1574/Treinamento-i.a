@@ -144,7 +144,7 @@ def main(argv=None) -> None:
     ap.add_argument("--db", default=None, help="arquivo SQLite do registro (padrão: memória)")
     modo = ap.add_mutually_exclusive_group()
     modo.add_argument("--pausar-no-turno", type=int, metavar="N", help="pausar após N turnos completos")
-    modo.add_argument("--retomar", metavar="CHECKPOINT", help="continuar o Surto com mock a partir de um checkpoint")
+    modo.add_argument("--retomar", metavar="CHECKPOINT", help="continuar uma execução com mock a partir de um checkpoint")
     modo.add_argument("--replay-de", metavar="ID", help="reproduzir uma execução LLM do SQLite fornecido em --db")
     ap.add_argument("--checkpoint", metavar="ARQUIVO", help="novo SQLite para guardar a execução pausada")
     ap.add_argument("--report", default=None, help="salvar o relatório em Markdown")
@@ -175,8 +175,8 @@ def main(argv=None) -> None:
         if args.report and Path(args.report).resolve() == Path(args.retomar).resolve():
             ap.error("--report deve apontar para outro arquivo")
     if args.checkpoint:
-        if args.cenario != "surto" or args.brain != "mock" or args.arbitro == "llm":
-            ap.error("Checkpoints disponíveis para o cenário surto com cérebro mock e árbitro de regras")
+        if args.brain != "mock" or args.arbitro == "llm":
+            ap.error("Checkpoints disponíveis só com cérebro mock e árbitro de regras")
         if Path(args.checkpoint).exists() or (args.db and Path(args.checkpoint).resolve() == Path(args.db).resolve()):
             ap.error("--checkpoint precisa apontar para um arquivo novo, separado de --db")
     try:

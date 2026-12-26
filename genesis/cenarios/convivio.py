@@ -47,7 +47,7 @@ class Convivio:
     def _alvo_perto(self, p: Person, it):
         tgt = self.sim.resolve_target(p, it.alvo)
         if tgt is None or not tgt.alive_human:
-            return None, (False, f"Você não vê '{it.alvo}' por perto.", {}, [])
+            return None, (False, f"Você não vê '{it.alvo}' por perto." if it.alvo else "Diga quem (alvo: o nome ou a descrição da pessoa).", {}, [])
         if not self._perto(p, tgt):
             return None, (False, f"{it.alvo} está longe demais.", {}, [])
         return tgt, None
@@ -68,6 +68,7 @@ class Convivio:
             elif a_ator >= -0.1 and a_alvo < 0.1:
                 apoio += 1
         regras = any(pr.status == "adotada" for pr in self.sim.proposals.values())
+        bonus += self.bonus_autoridade(p, alvo)
         x = (0.3 + bonus + 0.12 * (apoio - aliados) + 0.25 * (p.traits.get("coragem", 0.5) - alvo.traits.get("coragem", 0.5))
              + 0.15 * (p.traits.get("lideranca", 0.5) - 0.5) + 0.2 * (p.saude - alvo.saude)
              + (0.1 if regras else 0.0))
@@ -278,13 +279,13 @@ class Convivio:
             return erro
         item = it.item or "comida"
         have = tgt.recursos.get(item, 0.0)
-        qty = round(min(self._qty(it, have), have), 2)
+        qty = round(min(self._qty(it, have), have), 2) if item != "carro" else have
         if qty <= 0:
             return False, f"{it.alvo} não tem {item}.", {}, []
         chance = self._forca(p, tgt, 0.1)[0]
         ok = self.rng_social.random() < chance
         rel.mudar(self, tgt, p, -0.5, "tomou o que era meu" if ok else "tentou tomar o que era meu")
-        what = f"{qty:.1f} rações" if item == "comida" else (f"{qty:.0f} pedras" if item == "pedra" else f"R$ {qty:.2f}")
+        what = self.quanto(item, qty)
         if ok:
             self.credit(tgt, item, -qty)
             self.credit(p, item, qty)

@@ -1,0 +1,20 @@
+{
+  "id": "sem_velhice",
+  "nome": "Sociedade que não envelhece",
+  "base": "cidade",
+  "categoria": "vida",
+  "descricao": "O corpo para aos 25 anos e ninguém morre de velhice. Doença, acidente, violência e fome continuam existindo.",
+  "params": {},
+  "variantes": {
+    "controle": {},
+    "sem_velhice": {
+      "envelhecimento": false
+    }
+  },
+  "variantes_ajuda": {
+    "controle": "envelhecimento normal",
+    "sem_velhice": "corpo parado aos 25 anos"
+  },
+  "variante_padrao": "controle",
+  "turnos": 730
+}

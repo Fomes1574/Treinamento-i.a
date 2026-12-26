@@ -85,14 +85,33 @@ def extract_json(text: str) -> dict:
     return json.loads(m.group(0) if m else text)
 
 
+def _enxuto(x):
+    """O esquema como texto do prompt, sem repetição: títulos, padrões e a lista de ações (já descrita acima).
+    O esquema completo segue no pedido, para o servidor que sabe impor o formato."""
+    if isinstance(x, list):
+        return [_enxuto(v) for v in x]
+    if not isinstance(x, dict):
+        return x
+    if "anyOf" in x:
+        reais = [v for v in x["anyOf"] if v != {"type": "null"}]
+        resto = {k: v for k, v in x.items() if k not in ("anyOf", "default", "title")}
+        return _enxuto({**reais[0], **resto}) if len(reais) == 1 else {"anyOf": _enxuto(reais), **_enxuto(resto)}
+    out = {k: _enxuto(v) for k, v in x.items()
+           if not (k in ("title", "default", "maxLength", "maximum", "minimum", "minLength") and not isinstance(v, dict))}
+    if len(out.get("enum", ())) > 12:
+        out["enum"] = "uma das ações acima"
+    return out
+
+
 # ---------------------------------------------------------------- clientes
 class OllamaClient:
     def __init__(self, model: str, host: str | None = None, temperature: float = 0.3,
-                 num_ctx: int = 4096, num_predict: int = 384) -> None:
+                 num_ctx: int | None = None, num_predict: int = 384) -> None:
         self.model = model
         self.host = host or os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
         self.temperature = temperature
-        self.num_ctx = num_ctx
+        # a cidade completa usa perto de 3.500 tokens de entrada; com 4096 o Ollama cortaria o começo do prompt
+        self.num_ctx = num_ctx or int(os.environ.get("GENESIS_NUM_CTX", 6144))
         self.num_predict = num_predict
 
     def complete(self, system: str, prompt: str, seed: int, schema: dict | None = None) -> tuple[str, int | None, int | None]:
@@ -175,11 +194,11 @@ def make_client(spec: str):
 
 # ---------------------------------------------------------------- cérebro
 PROMPT_VERSION = 4          # surto
-PROMPT_VERSION_GERAL = 6    # demais cenários (6: convívio, justiça e ciclo de vida)
+PROMPT_VERSION_GERAL = 7    # demais cenários (7: emprego por escolha, comércio pequeno e vida urbana)
 REFLEXAO_VERSION = 1
 # O que a rotina (mock) pode fazer no lugar do modelo entre uma chamada e outra. Qualquer outro ato
 # (roubar, quebrar, dar, atacar, protestar...) é escolha da pessoa e por isso passa pelo modelo.
-ROTINA_PERMITIDA = {"trabalhar", "ir_para", "mover", "esperar", "comprar", "vender", "pegar"}
+ROTINA_PERMITIDA = {"trabalhar", "ir_para", "mover", "esperar", "comprar", "vender", "pegar", "abastecer"}
 
 REFLEXAO_TEMPLATE = """{persona}
 {enquadramento}
@@ -233,12 +252,12 @@ class LLMBrain:
             return system + "\n" + INSTRUCAO_PLANO, schema, PROMPT_VERSION
         from ..intent import ACTION_HELP
         acoes = obs.acoes or list(ACTION_HELP)
-        schema = esquema_decisao(acoes)
+        schema = esquema_decisao(acoes, transporte="preco_carro" in obs.status)
         mundo = "Você vive numa cidade pequena. O que todos na cidade sabem aparece em \"O que todos sabem\"."
         system = SYSTEM_TEMPLATE_GERAL.format(
             persona=quem, mundo=mundo, duracao=duracao_turno(obs.turnos_por_dia),
             acoes="\n".join(f"- {ACTION_HELP.get(a, a)}" for a in acoes),
-            schema=json.dumps(schema, ensure_ascii=False))
+            schema=json.dumps(_enxuto(schema), ensure_ascii=False))
         return system + "\n" + INSTRUCAO_PLANO, schema, PROMPT_VERSION_GERAL
 
     def _should_call(self, persona: Persona, obs: Observation) -> bool:

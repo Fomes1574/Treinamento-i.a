@@ -34,8 +34,8 @@ class DecisaoLLM(Intent):
     plano: PropostaPlano | Literal["retomar", "abandonar"] | None = None
 
 
-def esquema_decisao(acoes: list[str] | None) -> dict:
-    schema = intent_json_schema(acoes)
+def esquema_decisao(acoes: list[str] | None, transporte: bool = False) -> dict:
+    schema = intent_json_schema(acoes, transporte)
     planejamento = DecisaoLLM.model_json_schema()
     schema["properties"]["plano"] = planejamento["properties"]["plano"]
     schema["$defs"] = planejamento["$defs"]

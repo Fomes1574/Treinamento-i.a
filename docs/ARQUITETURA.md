@@ -76,6 +76,10 @@ recebe só o que perceberia e devolve uma **intenção** em JSON. O motor decide
 | `genesis/cenarios/sociedade.py` | Economia, mercados, trabalho, comida, filhos, luto; subclasses escassez, meteoro, inflação, muro |
 | `genesis/cenarios/fisica.py` | Muro com resistência, altura e buracos; arremessar por cima; chão; esconderijos; vigias |
 | `genesis/cenarios/convivio.py` | Casar, separar, planejar filhos; prender, soltar, punir, expulsar e confiscar como atos de pessoas |
+| `genesis/cenarios/urbano.py` | Vida urbana opcional: comércio pequeno, água, comunicação, transporte, custo de vida, serviços, governo, jornada, benefício, herança, bem-estar |
+| `genesis/brains/cotidiano.py` | Decisões urbanas do mock: emprego, banca, água, celular, eleição e governo |
+| `genesis/estado.py`, `checkpoint.py` | Fotografia completa do estado em JSON; pausa e retomada em qualquer cenário com mock |
+| `genesis/comparar.py`, `referencias.py` | Cidades gêmeas com teste do sinal; procedência de cada número |
 | `genesis/cenarios/__init__.py` | Catálogo e carregamento de cenários em JSON (`cenarios/*.json`) |
 | `genesis/metrics.py` | Marcos do surto, leis com autores e votos, rede de avisos, relatório Markdown, amostra das decisões do LLM |
 | `genesis/export.py` | Contrato `genesis-replay` v2 para o Studio |
@@ -290,7 +294,7 @@ Um cenário é uma subclasse de `Cenario` (`genesis/cenarios/base.py`) ou um arq
 - **Digest do surto:** mudanças no núcleo não podem alterar o digest das sementes 1002 e 7 sem justificativa.
 - **O registro é a fonte da verdade:** leis, autores, votos, mortes e indicadores saem de consultas a ele.
 
-### 8.1. Checkpoint retomável do Surto
+### 8.1. Checkpoint retomável
 
 `checkpoint.py` salva em SQLite o estado após um turno completo com cérebro mock. O arquivo contém apenas
 a execução escolhida e inclui habitantes, memória, filas de percepção, portas, propostas, estado do
@@ -306,8 +310,11 @@ python -m genesis.run --retomar saida/pausa.sqlite --db saida/retomada.sqlite
 A pausa deixa o registro aberto. A retomada usa a duração e os parâmetros salvos, preserva o histórico e
 grava o evento final ao encerrar. O arquivo de pausa é publicado inteiro em um caminho novo, em volume
 com suporte a hard links, como NTFS. A retomada lê esse arquivo e pode gravar em um banco novo ou continuar
-em memória. O formato de replay do Studio segue independente. A persistência dos estados de outros
-cenários e do cérebro LLM fica para incrementos posteriores.
+em memória. O formato de replay do Studio segue independente.
+
+O Surto usa o formato 1. Os demais cenários usam o formato 2 (`estado.py`), que guarda o grafo inteiro de objetos em
+JSON, com uma lista fechada de classes e sem `pickle`: abrir um arquivo não executa código. Um sistema novo entra no
+checkpoint sozinho; um tipo desconhecido gera erro em vez de perda silenciosa. A persistência do cérebro LLM segue pendente.
 
 ### 8.2. Reprodução de uma execução com LLM
 
@@ -346,18 +353,19 @@ Mede, sem rodar a sociedade inteira, se um modelo e um prompt fazem cada persona
 Métricas: espalhamento entre sombrias e boas, falso alarme no dia comum, moralização e a mudança da mãe comum entre
 o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md).
 
-## 11. Testes (`python -m pytest -q`: 218)
+## 11. Testes (`python -m pytest -q`)
 
 | Arquivo | Testes | O que garante |
 |---|---|---|
 | `test_cenarios.py` | 40 | Todos os cenários rodam e são determinísticos; conservação da comida; portões; meteoro; JSON; nada proibido nos prompts |
+| `test_urbano.py` | 48 | Cada sistema urbano, 20 combinações sorteadas com intenções absurdas, valores impossíveis recusados, água e trânsito perto dos dados, herança, eleição, árbitro, cidades gêmeas |
 | `test_vida.py` | 22 | Idades e teto, velhice, aposentadoria e primeiro emprego, criança que cresce, nascimentos só quando os dois querem, casal idoso ou do mesmo sexo sem filhos, teto de filhos, relações que mudam, notícia pela fala, ferimentos, prender, fugir, soltar, confiscar, expulsar, punir, casar e separar, reações variadas, conservação da comida, sem vazar morte não vista |
 | `test_psique.py` | 22 | Traços, retratos, família, cuidado, perda por percepção física, fala como relato, órfãos, reflexão e liberdade de escolha |
 | `test_contrato_servidor.py` | 22 | Contrato do Studio, requisições concorrentes, isolamento e ciclo de vida das sessões |
 | `test_invariantes.py` | 16 | Leis do surto: mortos não agem, registro append-only, determinismo, sem vazamento |
 | `test_fisica.py` | 33 | Física, livre-arbítrio, triagem de ações livres, alvos e registro de tentativa e efeito |
 | `test_planejamento.py` | 10 | Etapas escolhidas, chegada, trabalho, obstáculos, falha de LLM, revisão, orçamento e cache |
-| `test_checkpoint.py` | 10 | Retomada fiel ao estado interno, registro e snapshots, inclusive em processos distintos |
+| `test_checkpoint.py` | 14 | Retomada fiel ao estado interno, registro e snapshots, inclusive em processos distintos |
 | `test_replay_llm.py` | 7 | CLI sem chamadas ao modelo, cache isolado por execução, eventos, vínculos causais, snapshots e erros de reprodução |
 | `test_correcoes.py` | 16 | run_id único, falhas de transporte e de resposta, pausa e recuperação da LLM, alvo ambíguo, quórum, snapshots, cenário inválido |
 | `test_estresse.py` | 8 | Até 300 habitantes |
@@ -370,7 +378,7 @@ o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md
 
 - **Cidade** retém de 0 a 30% em passos de 5 pontos, apenas de salários efetivamente pagos. Ao fim das ações, divide centavos inteiros igualmente entre moradores vivos no mapa. Sobras permanecem em caixa. Bolsas e aposentadorias não entram na base. A regra é uma retenção automática na fonte, sem simular fiscalização ou sonegação.
 - **Algoritmo** mede o primeiro período e experimenta uma taxa diferente. Se a meta não melhora, restaura a taxa anterior e mede novamente. Maximiza dias pagos ou mediana de rações compráveis com saldo pessoal, ou minimiza fome ou Gini. Não desfaz o passado nem estima causalidade.
-- **Eleito** faz uma eleição a cada oito períodos ou na primeira decisão após perda de elegibilidade. Adultos vivos, livres e não banidos votam entre até três nomes sorteados, incluindo o titular elegível. Preferências dependem de empatia e egoísmo. Variação do próprio poder de compra pesa no voto sobre o titular. A escolha do eleito também considera sua fome e variação individual. Fluxo aleatório separado do motor. Sem elegíveis, o cargo fica vago. É uma regra eleitoral experimental, sem campanha ou candidatura voluntária.
+- **Eleito** faz uma eleição a cada oito períodos ou na primeira decisão após perda de elegibilidade. Adultos vivos e livres votam (ser expulso de um prédio não tira o voto; estar preso tira) entre até três nomes sorteados, incluindo o titular elegível. Preferências dependem de empatia e egoísmo. Variação do próprio poder de compra pesa no voto sobre o titular. A escolha do eleito também considera sua fome e variação individual. Fluxo aleatório separado do motor. Sem elegíveis, o cargo fica vago. É uma regra eleitoral experimental, sem campanha ou candidatura voluntária.
 - **LLM e humano** recebem o mesmo boletim agregado. A LLM recebe a meta, sem dados privados nem ferramentas. Uma resposta inválida ou falha de conexão mantém a taxa, registra o erro e resulta em saída não zero ao concluir. O humano decide pelo terminal.
 
 O JSON opcional guarda configuração, eleições, decisão e boletins antes/depois. Arrecadação e dias pagos são por período, mortes e roubos são acumulados. O saldo mediano é expresso em rações ao preço corrente. Não há PIB, migração, checkpoint ou replay completo deste experimento. A reprodução SQLite do Muro é independente.

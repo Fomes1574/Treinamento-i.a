@@ -114,3 +114,23 @@ def test_comparacao_pareada_e_arquivo_exclusivo(tmp_path, monkeypatch):
     assert a["periodos"][0]["antes"] == b["periodos"][0]["antes"]
     with pytest.raises(SystemExit):
         main()
+
+
+def test_expulso_de_um_predio_vota_e_governa_mas_preso_nao(sim):
+    c = sim.cenario
+    adultos = [p.pid for p in c.vivos() if p.age >= 18]
+    c.banidos = {next(iter(sim.world.buildings)): set(adultos)}
+    g = Prefeitura(sim, "eleito")
+    g.decidir()
+    votos = sim.log.events("eleicao")[0]["payload"]["votos"]
+    assert g.titular in adultos and sum(votos.values()) == len(adultos)
+    c.presos[g.titular] = {"predio": "b00", "ate": 10**6, "por": adultos[0]}
+    preso = g.titular
+    assert g.decidir()["titular"] != preso
+
+
+def test_quem_paga_a_retencao_sabe_dela(sim):
+    sim.cenario.taxa = 20
+    p = sim.cenario.vivos()[0]
+    from genesis.perception import render
+    assert "20% de cada salário" in render(sim.perceive(p), "")

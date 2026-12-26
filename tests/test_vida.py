@@ -67,8 +67,8 @@ def test_morre_de_velhice_ao_chegar_no_limite():
     assert not p.alive_human and p.causa_morte == "velhice"
 
 
-def test_aposenta_e_comeca_a_trabalhar_no_aniversario():
-    sim = make(humans=20)
+def test_aposenta_e_comeca_a_trabalhar_no_aniversario_quando_e_automatico():
+    sim = make(humans=20, params={"escolha_profissional": False})
     sim.step()
     vida = sim.cenario.vida
     trab = next(q for q in sim.people.values() if q.workplace and q.job != "estudante")

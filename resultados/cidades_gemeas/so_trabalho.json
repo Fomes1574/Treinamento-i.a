@@ -1,0 +1,1958 @@
+{
+  "so_trabalho": [
+    {
+      "indicador": "acidentes_transito",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "acoes_livres",
+      "controle": 0.5,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 4,
+      "menos": 2,
+      "n": 10,
+      "p": 0.6875
+    },
+    {
+      "indicador": "agua_litros_pessoa",
+      "controle": 158.15,
+      "mudanca": 159.2,
+      "diferenca": 1.2999999999999972,
+      "mais": 7,
+      "menos": 3,
+      "n": 10,
+      "p": 0.34375
+    },
+    {
+      "indicador": "amizades",
+      "controle": 58.5,
+      "mudanca": 58.5,
+      "diferenca": 0.5,
+      "mais": 5,
+      "menos": 4,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "ano",
+      "controle": 1.0,
+      "mudanca": 1.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "apagoes",
+      "controle": 1.0,
+      "mudanca": 1.0,
+      "diferenca": 0.5,
+      "mais": 5,
+      "menos": 4,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "bancas",
+      "controle": 1.0,
+      "mudanca": 1.5,
+      "diferenca": 1.0,
+      "mais": 6,
+      "menos": 1,
+      "n": 10,
+      "p": 0.125
+    },
+    {
+      "indicador": "bem_estar_medio",
+      "controle": 6.385,
+      "mudanca": 6.105,
+      "diferenca": -0.25,
+      "mais": 0,
+      "menos": 10,
+      "n": 10,
+      "p": 0.001953125
+    },
+    {
+      "indicador": "carros",
+      "controle": 11.5,
+      "mudanca": 11.0,
+      "diferenca": 0.0,
+      "mais": 3,
+      "menos": 4,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "casais",
+      "controle": 7.0,
+      "mudanca": 6.0,
+      "diferenca": -0.5,
+      "mais": 4,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "cofre_publico",
+      "controle": 1295.03,
+      "mudanca": 777.675,
+      "diferenca": -297.095,
+      "mais": 5,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "comida_escondida",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "comida_media",
+      "controle": 19.1,
+      "mudanca": 16.97,
+      "diferenca": 0.004999999999999893,
+      "mais": 5,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "comida_no_chao",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "criancas_vivas",
+      "controle": 12.0,
+      "mudanca": 12.0,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "desafetos",
+      "controle": 11.5,
+      "mudanca": 9.5,
+      "diferenca": -3.0,
+      "mais": 4,
+      "menos": 6,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "desempregados",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "desvios",
+      "controle": 2.0,
+      "mudanca": 3.0,
+      "diferenca": 1.0,
+      "mais": 5,
+      "menos": 1,
+      "n": 10,
+      "p": 0.21875
+    },
+    {
+      "indicador": "dinheiro_mediano",
+      "controle": 1118.4299999999998,
+      "mudanca": 16085.64,
+      "diferenca": 15026.865000000002,
+      "mais": 10,
+      "menos": 0,
+      "n": 10,
+      "p": 0.001953125
+    },
+    {
+      "indicador": "ditadura",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "doacoes",
+      "controle": 14.5,
+      "mudanca": 36.5,
+      "diferenca": 19.0,
+      "mais": 9,
+      "menos": 1,
+      "n": 10,
+      "p": 0.021484375
+    },
+    {
+      "indicador": "eleicoes",
+      "controle": 1.0,
+      "mudanca": 1.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "endividados",
+      "controle": 4.0,
+      "mudanca": 0.0,
+      "diferenca": -4.0,
+      "mais": 0,
+      "menos": 10,
+      "n": 10,
+      "p": 0.001953125
+    },
+    {
+      "indicador": "estoque_bancas",
+      "controle": 3.25,
+      "mudanca": 8.7,
+      "diferenca": 0.0,
+      "mais": 4,
+      "menos": 3,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "estoque_mercados",
+      "controle": 1796.1,
+      "mudanca": 2127.45,
+      "diferenca": 224.3499999999999,
+      "mais": 7,
+      "menos": 3,
+      "n": 10,
+      "p": 0.34375
+    },
+    {
+      "indicador": "famintos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 2,
+      "menos": 2,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "fatos_conhecidos",
+      "controle": 22.5,
+      "mudanca": 17.0,
+      "diferenca": 0.0,
+      "mais": 5,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "feridos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "gasto_agua_pct",
+      "controle": 2.95,
+      "mudanca": 3.2,
+      "diferenca": -0.04999999999999982,
+      "mais": 4,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "gasto_comida_pct",
+      "controle": 35.15,
+      "mudanca": 38.15,
+      "diferenca": 3.3500000000000014,
+      "mais": 7,
+      "menos": 3,
+      "n": 10,
+      "p": 0.34375
+    },
+    {
+      "indicador": "gasto_moradia_pct",
+      "controle": 31.7,
+      "mudanca": 30.05,
+      "diferenca": -2.4999999999999982,
+      "mais": 4,
+      "menos": 6,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "gasto_outros_pct",
+      "controle": 26.0,
+      "mudanca": 24.7,
+      "diferenca": -1.950000000000001,
+      "mais": 4,
+      "menos": 6,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "gasto_transporte_pct",
+      "controle": 3.7,
+      "mudanca": 4.75,
+      "diferenca": 1.1,
+      "mais": 6,
+      "menos": 4,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "gini_riqueza",
+      "controle": 0.4135,
+      "mudanca": 0.3205,
+      "diferenca": -0.08449999999999999,
+      "mais": 1,
+      "menos": 9,
+      "n": 10,
+      "p": 0.021484375
+    },
+    {
+      "indicador": "golpes",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "gravidas",
+      "controle": 1.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 2,
+      "n": 10,
+      "p": 0.5
+    },
+    {
+      "indicador": "horas_semana",
+      "controle": 35.9,
+      "mudanca": 81.19999999999999,
+      "diferenca": 45.25,
+      "mais": 10,
+      "menos": 0,
+      "n": 10,
+      "p": 0.001953125
+    },
+    {
+      "indicador": "horas_transito_semana",
+      "controle": 0.97,
+      "mudanca": 0.28500000000000003,
+      "diferenca": -0.67,
+      "mais": 0,
+      "menos": 10,
+      "n": 10,
+      "p": 0.001953125
+    },
+    {
+      "indicador": "idade_media",
+      "controle": 44.85,
+      "mudanca": 44.95,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 2,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "imposto_pct",
+      "controle": 5.0,
+      "mudanca": 0.0,
+      "diferenca": -5.0,
+      "mais": 1,
+      "menos": 6,
+      "n": 10,
+      "p": 0.125
+    },
+    {
+      "indicador": "indice_precos",
+      "controle": 1.03,
+      "mudanca": 1.03,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "medidas",
+      "controle": 3.0,
+      "mudanca": 2.0,
+      "diferenca": -1.0,
+      "mais": 0,
+      "menos": 7,
+      "n": 10,
+      "p": 0.015625
+    },
+    {
+      "indicador": "mensagens",
+      "controle": 137.0,
+      "mudanca": 130.5,
+      "diferenca": 0.0,
+      "mais": 5,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mercados_abertos",
+      "controle": 2.0,
+      "mudanca": 2.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_acidente",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_criancas",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_doenca",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_fome",
+      "controle": 0.0,
+      "mudanca": 0.5,
+      "diferenca": 0.5,
+      "mais": 5,
+      "menos": 0,
+      "n": 10,
+      "p": 0.0625
+    },
+    {
+      "indicador": "mortes_proprias",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_sede",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_transito",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_velhice",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_violentas",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "nascimentos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "populacao_viva",
+      "controle": 29.5,
+      "mudanca": 28.5,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 4,
+      "n": 10,
+      "p": 0.125
+    },
+    {
+      "indicador": "preco_comida",
+      "controle": 7.73,
+      "mudanca": 7.73,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "presos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "projetos_concluidos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "publicacoes",
+      "controle": 66.0,
+      "mudanca": 59.5,
+      "diferenca": 0.0,
+      "mais": 5,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "reservatorio_pct",
+      "controle": 99.15,
+      "mudanca": 97.5,
+      "diferenca": -1.0499999999999972,
+      "mais": 1,
+      "menos": 5,
+      "n": 10,
+      "p": 0.21875
+    },
+    {
+      "indicador": "roubos",
+      "controle": 0.0,
+      "mudanca": 1.0,
+      "diferenca": 0.0,
+      "mais": 4,
+      "menos": 3,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "salario_real",
+      "controle": 7.99,
+      "mudanca": 7.99,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "sem_agua",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "servicos_pct",
+      "controle": 77.85,
+      "mudanca": 81.55000000000001,
+      "diferenca": 2.5500000000000043,
+      "mais": 6,
+      "menos": 3,
+      "n": 10,
+      "p": 0.5078125
+    },
+    {
+      "indicador": "vendas_bancas",
+      "controle": 7576.4349999999995,
+      "mudanca": 15828.965,
+      "diferenca": 6774.3150000000005,
+      "mais": 7,
+      "menos": 3,
+      "n": 10,
+      "p": 0.34375
+    }
+  ],
+  "semana_de_4_dias": [
+    {
+      "indicador": "acidentes_transito",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "acoes_livres",
+      "controle": 0.5,
+      "mudanca": 0.5,
+      "diferenca": 0.0,
+      "mais": 4,
+      "menos": 4,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "agua_litros_pessoa",
+      "controle": 158.15,
+      "mudanca": 159.55,
+      "diferenca": 0.3499999999999943,
+      "mais": 6,
+      "menos": 4,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "amizades",
+      "controle": 58.5,
+      "mudanca": 56.0,
+      "diferenca": 2.0,
+      "mais": 6,
+      "menos": 2,
+      "n": 10,
+      "p": 0.2890625
+    },
+    {
+      "indicador": "ano",
+      "controle": 1.0,
+      "mudanca": 1.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "apagoes",
+      "controle": 1.0,
+      "mudanca": 1.0,
+      "diferenca": 0.5,
+      "mais": 5,
+      "menos": 2,
+      "n": 10,
+      "p": 0.453125
+    },
+    {
+      "indicador": "bancas",
+      "controle": 1.0,
+      "mudanca": 1.0,
+      "diferenca": 0.0,
+      "mais": 3,
+      "menos": 2,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "bem_estar_medio",
+      "controle": 6.385,
+      "mudanca": 6.325,
+      "diferenca": -0.054999999999999716,
+      "mais": 3,
+      "menos": 6,
+      "n": 10,
+      "p": 0.5078125
+    },
+    {
+      "indicador": "carros",
+      "controle": 11.5,
+      "mudanca": 11.5,
+      "diferenca": 0.0,
+      "mais": 2,
+      "menos": 3,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "casais",
+      "controle": 7.0,
+      "mudanca": 7.0,
+      "diferenca": 0.0,
+      "mais": 4,
+      "menos": 4,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "cofre_publico",
+      "controle": 1295.03,
+      "mudanca": 1340.33,
+      "diferenca": 459.40999999999997,
+      "mais": 7,
+      "menos": 3,
+      "n": 10,
+      "p": 0.34375
+    },
+    {
+      "indicador": "comida_escondida",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 2,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "comida_media",
+      "controle": 19.1,
+      "mudanca": 15.54,
+      "diferenca": -3.5100000000000007,
+      "mais": 2,
+      "menos": 8,
+      "n": 10,
+      "p": 0.109375
+    },
+    {
+      "indicador": "comida_no_chao",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "criancas_vivas",
+      "controle": 12.0,
+      "mudanca": 12.0,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "desafetos",
+      "controle": 11.5,
+      "mudanca": 14.0,
+      "diferenca": 1.0,
+      "mais": 5,
+      "menos": 4,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "desempregados",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "desvios",
+      "controle": 2.0,
+      "mudanca": 2.0,
+      "diferenca": 0.5,
+      "mais": 5,
+      "menos": 2,
+      "n": 10,
+      "p": 0.453125
+    },
+    {
+      "indicador": "dinheiro_mediano",
+      "controle": 1118.4299999999998,
+      "mudanca": 814.925,
+      "diferenca": -55.655000000000086,
+      "mais": 5,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "ditadura",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "doacoes",
+      "controle": 14.5,
+      "mudanca": 19.5,
+      "diferenca": 7.0,
+      "mais": 7,
+      "menos": 3,
+      "n": 10,
+      "p": 0.34375
+    },
+    {
+      "indicador": "eleicoes",
+      "controle": 1.0,
+      "mudanca": 1.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "endividados",
+      "controle": 4.0,
+      "mudanca": 6.5,
+      "diferenca": 0.0,
+      "mais": 4,
+      "menos": 3,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "estoque_bancas",
+      "controle": 3.25,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 3,
+      "menos": 4,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "estoque_mercados",
+      "controle": 1796.1,
+      "mudanca": 1975.35,
+      "diferenca": 146.0,
+      "mais": 6,
+      "menos": 4,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "famintos",
+      "controle": 0.0,
+      "mudanca": 0.5,
+      "diferenca": 0.0,
+      "mais": 4,
+      "menos": 3,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "fatos_conhecidos",
+      "controle": 22.5,
+      "mudanca": 7.5,
+      "diferenca": -6.0,
+      "mais": 5,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "feridos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "gasto_agua_pct",
+      "controle": 2.95,
+      "mudanca": 2.9,
+      "diferenca": 0.050000000000000044,
+      "mais": 5,
+      "menos": 3,
+      "n": 10,
+      "p": 0.7265625
+    },
+    {
+      "indicador": "gasto_comida_pct",
+      "controle": 35.15,
+      "mudanca": 40.2,
+      "diferenca": -0.5499999999999989,
+      "mais": 5,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "gasto_moradia_pct",
+      "controle": 31.7,
+      "mudanca": 29.05,
+      "diferenca": -0.34999999999999964,
+      "mais": 3,
+      "menos": 6,
+      "n": 10,
+      "p": 0.5078125
+    },
+    {
+      "indicador": "gasto_outros_pct",
+      "controle": 26.0,
+      "mudanca": 23.4,
+      "diferenca": -0.3000000000000007,
+      "mais": 3,
+      "menos": 6,
+      "n": 10,
+      "p": 0.5078125
+    },
+    {
+      "indicador": "gasto_transporte_pct",
+      "controle": 3.7,
+      "mudanca": 4.6,
+      "diferenca": 0.9999999999999998,
+      "mais": 10,
+      "menos": 0,
+      "n": 10,
+      "p": 0.001953125
+    },
+    {
+      "indicador": "gini_riqueza",
+      "controle": 0.4135,
+      "mudanca": 0.4765,
+      "diferenca": 0.024999999999999994,
+      "mais": 6,
+      "menos": 4,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "golpes",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "gravidas",
+      "controle": 1.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 3,
+      "n": 10,
+      "p": 0.625
+    },
+    {
+      "indicador": "horas_semana",
+      "controle": 35.9,
+      "mudanca": 35.35,
+      "diferenca": -0.9999999999999964,
+      "mais": 4,
+      "menos": 6,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "horas_transito_semana",
+      "controle": 0.97,
+      "mudanca": 1.6600000000000001,
+      "diferenca": 0.385,
+      "mais": 9,
+      "menos": 1,
+      "n": 10,
+      "p": 0.021484375
+    },
+    {
+      "indicador": "idade_media",
+      "controle": 44.85,
+      "mudanca": 44.85,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "imposto_pct",
+      "controle": 5.0,
+      "mudanca": 7.5,
+      "diferenca": 5.0,
+      "mais": 6,
+      "menos": 3,
+      "n": 10,
+      "p": 0.5078125
+    },
+    {
+      "indicador": "indice_precos",
+      "controle": 1.03,
+      "mudanca": 1.03,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "medidas",
+      "controle": 3.0,
+      "mudanca": 3.0,
+      "diferenca": 1.0,
+      "mais": 6,
+      "menos": 4,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "mensagens",
+      "controle": 137.0,
+      "mudanca": 145.0,
+      "diferenca": -5.0,
+      "mais": 4,
+      "menos": 6,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "mercados_abertos",
+      "controle": 2.0,
+      "mudanca": 2.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_acidente",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_criancas",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_doenca",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_fome",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_proprias",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_sede",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_transito",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_velhice",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_violentas",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "nascimentos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "populacao_viva",
+      "controle": 29.5,
+      "mudanca": 30.0,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "preco_comida",
+      "controle": 7.73,
+      "mudanca": 7.73,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "presos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "projetos_concluidos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "publicacoes",
+      "controle": 66.0,
+      "mudanca": 66.0,
+      "diferenca": 2.5,
+      "mais": 7,
+      "menos": 3,
+      "n": 10,
+      "p": 0.34375
+    },
+    {
+      "indicador": "reservatorio_pct",
+      "controle": 99.15,
+      "mudanca": 98.95,
+      "diferenca": -0.04999999999999716,
+      "mais": 2,
+      "menos": 5,
+      "n": 10,
+      "p": 0.453125
+    },
+    {
+      "indicador": "roubos",
+      "controle": 0.0,
+      "mudanca": 1.0,
+      "diferenca": 1.0,
+      "mais": 6,
+      "menos": 2,
+      "n": 10,
+      "p": 0.2890625
+    },
+    {
+      "indicador": "salario_real",
+      "controle": 7.99,
+      "mudanca": 7.99,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "sem_agua",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "servicos_pct",
+      "controle": 77.85,
+      "mudanca": 77.25,
+      "diferenca": 0.44999999999999574,
+      "mais": 6,
+      "menos": 4,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "vendas_bancas",
+      "controle": 7576.4349999999995,
+      "mudanca": 5323.895,
+      "diferenca": -1088.6650000000002,
+      "mais": 5,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    }
+  ],
+  "4_dias_menos_horas": [
+    {
+      "indicador": "acidentes_transito",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "acoes_livres",
+      "controle": 0.5,
+      "mudanca": 0.5,
+      "diferenca": 0.5,
+      "mais": 5,
+      "menos": 2,
+      "n": 10,
+      "p": 0.453125
+    },
+    {
+      "indicador": "agua_litros_pessoa",
+      "controle": 158.15,
+      "mudanca": 156.1,
+      "diferenca": -1.8000000000000114,
+      "mais": 3,
+      "menos": 7,
+      "n": 10,
+      "p": 0.34375
+    },
+    {
+      "indicador": "amizades",
+      "controle": 58.5,
+      "mudanca": 59.5,
+      "diferenca": -2.0,
+      "mais": 4,
+      "menos": 6,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "ano",
+      "controle": 1.0,
+      "mudanca": 1.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "apagoes",
+      "controle": 1.0,
+      "mudanca": 2.0,
+      "diferenca": 0.5,
+      "mais": 5,
+      "menos": 2,
+      "n": 10,
+      "p": 0.453125
+    },
+    {
+      "indicador": "bancas",
+      "controle": 1.0,
+      "mudanca": 0.5,
+      "diferenca": -0.5,
+      "mais": 2,
+      "menos": 5,
+      "n": 10,
+      "p": 0.453125
+    },
+    {
+      "indicador": "bem_estar_medio",
+      "controle": 6.385,
+      "mudanca": 6.205,
+      "diferenca": -0.1850000000000005,
+      "mais": 2,
+      "menos": 8,
+      "n": 10,
+      "p": 0.109375
+    },
+    {
+      "indicador": "carros",
+      "controle": 11.5,
+      "mudanca": 11.5,
+      "diferenca": 0.0,
+      "mais": 2,
+      "menos": 3,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "casais",
+      "controle": 7.0,
+      "mudanca": 7.0,
+      "diferenca": 0.0,
+      "mais": 3,
+      "menos": 4,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "cofre_publico",
+      "controle": 1295.03,
+      "mudanca": 3259.165,
+      "diferenca": 37.039999999999935,
+      "mais": 5,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "comida_escondida",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 3,
+      "menos": 1,
+      "n": 10,
+      "p": 0.625
+    },
+    {
+      "indicador": "comida_media",
+      "controle": 19.1,
+      "mudanca": 8.61,
+      "diferenca": -9.27,
+      "mais": 0,
+      "menos": 10,
+      "n": 10,
+      "p": 0.001953125
+    },
+    {
+      "indicador": "comida_no_chao",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "criancas_vivas",
+      "controle": 12.0,
+      "mudanca": 12.0,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "desafetos",
+      "controle": 11.5,
+      "mudanca": 21.5,
+      "diferenca": 8.5,
+      "mais": 7,
+      "menos": 2,
+      "n": 10,
+      "p": 0.1796875
+    },
+    {
+      "indicador": "desempregados",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "desvios",
+      "controle": 2.0,
+      "mudanca": 2.5,
+      "diferenca": 1.0,
+      "mais": 6,
+      "menos": 2,
+      "n": 10,
+      "p": 0.2890625
+    },
+    {
+      "indicador": "dinheiro_mediano",
+      "controle": 1118.4299999999998,
+      "mudanca": 25.985,
+      "diferenca": -1098.355,
+      "mais": 0,
+      "menos": 10,
+      "n": 10,
+      "p": 0.001953125
+    },
+    {
+      "indicador": "ditadura",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "doacoes",
+      "controle": 14.5,
+      "mudanca": 20.5,
+      "diferenca": 8.0,
+      "mais": 6,
+      "menos": 4,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "eleicoes",
+      "controle": 1.0,
+      "mudanca": 1.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "endividados",
+      "controle": 4.0,
+      "mudanca": 19.5,
+      "diferenca": 14.5,
+      "mais": 10,
+      "menos": 0,
+      "n": 10,
+      "p": 0.001953125
+    },
+    {
+      "indicador": "estoque_bancas",
+      "controle": 3.25,
+      "mudanca": 0.0,
+      "diferenca": -2.95,
+      "mais": 1,
+      "menos": 5,
+      "n": 10,
+      "p": 0.21875
+    },
+    {
+      "indicador": "estoque_mercados",
+      "controle": 1796.1,
+      "mudanca": 1458.15,
+      "diferenca": -375.9000000000002,
+      "mais": 4,
+      "menos": 6,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "famintos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 3,
+      "n": 10,
+      "p": 0.625
+    },
+    {
+      "indicador": "fatos_conhecidos",
+      "controle": 22.5,
+      "mudanca": 79.5,
+      "diferenca": 52.0,
+      "mais": 7,
+      "menos": 3,
+      "n": 10,
+      "p": 0.34375
+    },
+    {
+      "indicador": "feridos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "gasto_agua_pct",
+      "controle": 2.95,
+      "mudanca": 2.4,
+      "diferenca": -0.44999999999999996,
+      "mais": 1,
+      "menos": 8,
+      "n": 10,
+      "p": 0.0390625
+    },
+    {
+      "indicador": "gasto_comida_pct",
+      "controle": 35.15,
+      "mudanca": 45.25,
+      "diferenca": 7.7499999999999964,
+      "mais": 9,
+      "menos": 1,
+      "n": 10,
+      "p": 0.021484375
+    },
+    {
+      "indicador": "gasto_moradia_pct",
+      "controle": 31.7,
+      "mudanca": 27.15,
+      "diferenca": -3.799999999999999,
+      "mais": 1,
+      "menos": 9,
+      "n": 10,
+      "p": 0.021484375
+    },
+    {
+      "indicador": "gasto_outros_pct",
+      "controle": 26.0,
+      "mudanca": 20.1,
+      "diferenca": -5.550000000000001,
+      "mais": 1,
+      "menos": 9,
+      "n": 10,
+      "p": 0.021484375
+    },
+    {
+      "indicador": "gasto_transporte_pct",
+      "controle": 3.7,
+      "mudanca": 4.95,
+      "diferenca": 1.35,
+      "mais": 10,
+      "menos": 0,
+      "n": 10,
+      "p": 0.001953125
+    },
+    {
+      "indicador": "gini_riqueza",
+      "controle": 0.4135,
+      "mudanca": 0.7135,
+      "diferenca": 0.272,
+      "mais": 10,
+      "menos": 0,
+      "n": 10,
+      "p": 0.001953125
+    },
+    {
+      "indicador": "golpes",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "gravidas",
+      "controle": 1.0,
+      "mudanca": 0.0,
+      "diferenca": -0.5,
+      "mais": 0,
+      "menos": 5,
+      "n": 10,
+      "p": 0.0625
+    },
+    {
+      "indicador": "horas_semana",
+      "controle": 35.9,
+      "mudanca": 30.049999999999997,
+      "diferenca": -5.799999999999997,
+      "mais": 0,
+      "menos": 10,
+      "n": 10,
+      "p": 0.001953125
+    },
+    {
+      "indicador": "horas_transito_semana",
+      "controle": 0.97,
+      "mudanca": 2.6950000000000003,
+      "diferenca": 1.635,
+      "mais": 10,
+      "menos": 0,
+      "n": 10,
+      "p": 0.001953125
+    },
+    {
+      "indicador": "idade_media",
+      "controle": 44.85,
+      "mudanca": 44.85,
+      "diferenca": 0.0,
+      "mais": 2,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "imposto_pct",
+      "controle": 5.0,
+      "mudanca": 10.0,
+      "diferenca": 0.0,
+      "mais": 3,
+      "menos": 1,
+      "n": 10,
+      "p": 0.625
+    },
+    {
+      "indicador": "indice_precos",
+      "controle": 1.03,
+      "mudanca": 1.03,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "medidas",
+      "controle": 3.0,
+      "mudanca": 3.0,
+      "diferenca": 0.0,
+      "mais": 2,
+      "menos": 3,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mensagens",
+      "controle": 137.0,
+      "mudanca": 129.5,
+      "diferenca": -3.5,
+      "mais": 4,
+      "menos": 6,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "mercados_abertos",
+      "controle": 2.0,
+      "mudanca": 2.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_acidente",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_criancas",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_doenca",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_fome",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 2,
+      "menos": 0,
+      "n": 10,
+      "p": 0.5
+    },
+    {
+      "indicador": "mortes_proprias",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_sede",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_transito",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_velhice",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_violentas",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "nascimentos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "populacao_viva",
+      "controle": 29.5,
+      "mudanca": 29.5,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 2,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "preco_comida",
+      "controle": 7.73,
+      "mudanca": 7.73,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "presos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "projetos_concluidos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "publicacoes",
+      "controle": 66.0,
+      "mudanca": 60.5,
+      "diferenca": -0.5,
+      "mais": 5,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "reservatorio_pct",
+      "controle": 99.15,
+      "mudanca": 99.2,
+      "diferenca": 0.04999999999999716,
+      "mais": 5,
+      "menos": 2,
+      "n": 10,
+      "p": 0.453125
+    },
+    {
+      "indicador": "roubos",
+      "controle": 0.0,
+      "mudanca": 3.5,
+      "diferenca": 1.0,
+      "mais": 6,
+      "menos": 2,
+      "n": 10,
+      "p": 0.2890625
+    },
+    {
+      "indicador": "salario_real",
+      "controle": 7.99,
+      "mudanca": 7.99,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "sem_agua",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "servicos_pct",
+      "controle": 77.85,
+      "mudanca": 79.95,
+      "diferenca": 1.5500000000000043,
+      "mais": 7,
+      "menos": 2,
+      "n": 10,
+      "p": 0.1796875
+    },
+    {
+      "indicador": "vendas_bancas",
+      "controle": 7576.4349999999995,
+      "mudanca": 5454.445,
+      "diferenca": -1886.2749999999999,
+      "mais": 4,
+      "menos": 6,
+      "n": 10,
+      "p": 0.75390625
+    }
+  ]
+}

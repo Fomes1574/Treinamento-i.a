@@ -34,6 +34,8 @@ PARAMS_VIDA = {
     "concepcao_mes": 0.15,
     "gestacao_dias": 270,
     "intervalo_parto_dias": 365,
+    "envelhecimento": True,
+    "idade_corpo": 25,
 }
 AJUDA_VIDA = {
     "ciclo_de_vida": "envelhecimento, nascimentos, doenças, acidentes e morte por idade (desligue para cenários curtos)",
@@ -46,6 +48,8 @@ AJUDA_VIDA = {
     "max_filhos": "teto do número de filhos que um casal planeja",
     "concepcao_mes": "chance mensal de engravidar de um casal que quer filhos (mulher saudável e jovem)",
     "gestacao_dias": "duração da gravidez",
+    "envelhecimento": "desligado: o corpo para de envelhecer em idade_corpo e ninguém morre de velhice",
+    "idade_corpo": "idade em que o corpo para, quando não há envelhecimento",
     "intervalo_parto_dias": "tempo mínimo entre um parto e a próxima gravidez",
 }
 PESO_PROFISSAO = {   # traço que inclina a escolha (nunca decide)
@@ -139,6 +143,9 @@ class CicloVida:
         for q in sorted(cen.vivos(), key=lambda x: x.pid):
             self._registrar(q)
             inf = self.info[q.pid]
+            if not cen.p["envelhecimento"] and q.age >= cen.p["idade_corpo"]:
+                self._riscos(q)                                 # sem velhice, mas com doença e acidente
+                continue
             if doy == inf["aniv"]:
                 q.age += 1
                 self._aniversario(q)
@@ -167,9 +174,10 @@ class CicloVida:
     def _riscos(self, q: Person) -> None:
         r, cen = self.r, self.cen
         idade = q.age
-        episodios_ano = 0.15 + 0.5 * (idade / 80) ** 3
+        freq, gravidade = cen.risco_doenca(q)
+        episodios_ano = (0.15 + 0.5 * (idade / 80) ** 3) * freq
         if r.random() < episodios_ano / 365:
-            grav = r.random() ** 2 * (0.35 + 0.65 * min(1.0, idade / 90)) * (1.6 - q.saude)
+            grav = r.random() ** 2 * (0.35 + 0.65 * min(1.0, idade / 90)) * (1.6 - q.saude) * gravidade
             q.saude = round(max(0.0, q.saude - grav), 4)
             if q.saude <= 0:
                 cen.matar(q, "doenca")
@@ -178,7 +186,8 @@ class CicloVida:
                               5 if grav < 0.4 else 8)
             self.sim.log.emit(self.sim.tick, q.pid, "doenca", {"gravidade": round(grav, 2)}, status="engine",
                               visible_to=[q.pid])
-        if r.random() < (0.0012 if idade < 30 else 0.0008) / 365:
+        fora_do_transito = 0.5 if cen.p["transporte"] else 1.0     # as batidas são sorteadas a cada viagem
+        if r.random() < (0.0012 if idade < 30 else 0.0008) / 365 * fora_do_transito:
             if r.random() < 0.4:
                 cen.matar(q, "acidente")
                 return
@@ -203,6 +212,16 @@ class CicloVida:
     # --------------------------------------------------------- calendário
     def _aniversario(self, q: Person) -> None:
         cen, sim = self.cen, self.sim
+        if cen.p["escolha_profissional"]:                       # daqui em diante a escolha é da pessoa
+            if q.job == "estudante" and q.age >= cen.p["idade_trabalho"]:
+                if q.workplace:
+                    sim.world.buildings[q.workplace].key_holders.discard(q.pid)
+                q.job, q.workplace = "desempregado", None
+                sim.remember(q.pid, "fiz", "terminei a escola", None, 7)
+                sim.log.emit(sim.tick, q.pid, "fim_dos_estudos", {}, status="engine", visible_to=[q.pid])
+            elif q.age == cen.p["idade_aposentadoria"] and q.job not in ("aposentado", "estudante"):
+                sim.remember(q.pid, "ouvi", "já posso me aposentar, se quiser", None, 7)
+            return
         if q.job == "estudante" and q.age >= cen.p["idade_trabalho"]:
             self._profissao(q)
         elif q.job not in ("aposentado", "estudante") and q.age >= cen.p["idade_aposentadoria"]:

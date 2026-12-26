@@ -1,0 +1,494 @@
+{
+  "fechados": [
+    {
+      "indicador": "acoes_livres",
+      "controle": 21.5,
+      "mudanca": 15.5,
+      "diferenca": -0.5,
+      "mais": 5,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "altura_media_muro",
+      "controle": 1.07,
+      "mudanca": 1.1,
+      "diferenca": 0.015000000000000013,
+      "mais": 5,
+      "menos": 3,
+      "n": 10,
+      "p": 0.7265625
+    },
+    {
+      "indicador": "amizades",
+      "controle": 22.0,
+      "mudanca": 24.5,
+      "diferenca": 5.0,
+      "mais": 7,
+      "menos": 2,
+      "n": 10,
+      "p": 0.1796875
+    },
+    {
+      "indicador": "ano",
+      "controle": 1.0,
+      "mudanca": 1.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "arremessos",
+      "controle": 13.5,
+      "mudanca": 11.5,
+      "diferenca": -4.5,
+      "mais": 4,
+      "menos": 6,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "bem_estar_medio",
+      "controle": 6.43,
+      "mudanca": 6.41,
+      "diferenca": -0.015000000000000124,
+      "mais": 4,
+      "menos": 6,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "buracos_no_muro",
+      "controle": 1.0,
+      "mudanca": 1.0,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 3,
+      "n": 10,
+      "p": 0.625
+    },
+    {
+      "indicador": "casais",
+      "controle": 1.5,
+      "mudanca": 1.5,
+      "diferenca": 0.5,
+      "mais": 5,
+      "menos": 2,
+      "n": 10,
+      "p": 0.453125
+    },
+    {
+      "indicador": "comida_escondida",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "comida_media",
+      "controle": 19.305,
+      "mudanca": 19.130000000000003,
+      "diferenca": 0.6749999999999989,
+      "mais": 6,
+      "menos": 4,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "comida_media_centro",
+      "controle": 15.599999999999998,
+      "mudanca": 18.814999999999998,
+      "diferenca": 0.4900000000000011,
+      "mais": 6,
+      "menos": 4,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "comida_media_periferia",
+      "controle": 13.759999999999998,
+      "mudanca": 19.15,
+      "diferenca": 5.845000000000001,
+      "mais": 7,
+      "menos": 3,
+      "n": 10,
+      "p": 0.34375
+    },
+    {
+      "indicador": "comida_no_chao",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "criancas_vivas",
+      "controle": 1.5,
+      "mudanca": 2.0,
+      "diferenca": 0.5,
+      "mais": 5,
+      "menos": 2,
+      "n": 10,
+      "p": 0.453125
+    },
+    {
+      "indicador": "desafetos",
+      "controle": 5.5,
+      "mudanca": 5.0,
+      "diferenca": 1.0,
+      "mais": 6,
+      "menos": 4,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "desempregados",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "dinheiro_mediano",
+      "controle": 12472.255000000001,
+      "mudanca": 7177.915,
+      "diferenca": -7190.51,
+      "mais": 2,
+      "menos": 8,
+      "n": 10,
+      "p": 0.109375
+    },
+    {
+      "indicador": "doacoes",
+      "controle": 16.0,
+      "mudanca": 24.0,
+      "diferenca": 3.0,
+      "mais": 6,
+      "menos": 4,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "estoque_mercados",
+      "controle": 978.25,
+      "mudanca": 3238.0,
+      "diferenca": 2408.35,
+      "mais": 10,
+      "menos": 0,
+      "n": 10,
+      "p": 0.001953125
+    },
+    {
+      "indicador": "famintos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "famintos_centro",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "famintos_periferia",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "fatos_conhecidos",
+      "controle": 23.0,
+      "mudanca": 32.5,
+      "diferenca": 4.0,
+      "mais": 5,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "feridos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "gini_riqueza",
+      "controle": 0.2835,
+      "mudanca": 0.416,
+      "diferenca": 0.1355,
+      "mais": 7,
+      "menos": 3,
+      "n": 10,
+      "p": 0.34375
+    },
+    {
+      "indicador": "gravidas",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "horas_semana",
+      "controle": 36.3,
+      "mudanca": 30.1,
+      "diferenca": -7.799999999999997,
+      "mais": 3,
+      "menos": 7,
+      "n": 10,
+      "p": 0.34375
+    },
+    {
+      "indicador": "idade_media",
+      "controle": 46.7,
+      "mudanca": 45.65,
+      "diferenca": 0.25000000000000355,
+      "mais": 5,
+      "menos": 5,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "indice_precos",
+      "controle": 1.03,
+      "mudanca": 1.03,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mercados_abertos",
+      "controle": 2.0,
+      "mudanca": 2.0,
+      "diferenca": 0.0,
+      "mais": 3,
+      "menos": 0,
+      "n": 10,
+      "p": 0.25
+    },
+    {
+      "indicador": "mortes_acidente",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_criancas",
+      "controle": 3.5,
+      "mudanca": 3.0,
+      "diferenca": -0.5,
+      "mais": 2,
+      "menos": 5,
+      "n": 10,
+      "p": 0.453125
+    },
+    {
+      "indicador": "mortes_doenca",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_fome",
+      "controle": 9.0,
+      "mudanca": 6.5,
+      "diferenca": -2.0,
+      "mais": 1,
+      "menos": 8,
+      "n": 10,
+      "p": 0.0390625
+    },
+    {
+      "indicador": "mortes_proprias",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_velhice",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "mortes_violentas",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "nascimentos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "pedradas",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 3,
+      "menos": 2,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "populacao_viva",
+      "controle": 11.0,
+      "mudanca": 13.0,
+      "diferenca": 2.0,
+      "mais": 8,
+      "menos": 1,
+      "n": 10,
+      "p": 0.0390625
+    },
+    {
+      "indicador": "portoes_abertos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "preco_comida",
+      "controle": 12.36,
+      "mudanca": 12.36,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "presos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "projetos_concluidos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "resistencia_muro",
+      "controle": 98.9,
+      "mudanca": 100.0,
+      "diferenca": 1.75,
+      "mais": 6,
+      "menos": 4,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "roubos",
+      "controle": 2.0,
+      "mudanca": 1.5,
+      "diferenca": -0.5,
+      "mais": 2,
+      "menos": 5,
+      "n": 10,
+      "p": 0.453125
+    },
+    {
+      "indicador": "salario_real",
+      "controle": 5.0,
+      "mudanca": 5.0,
+      "diferenca": 0.0,
+      "mais": 1,
+      "menos": 0,
+      "n": 10,
+      "p": 1.0
+    },
+    {
+      "indicador": "travessias",
+      "controle": 340.5,
+      "mudanca": 345.0,
+      "diferenca": -15.5,
+      "mais": 4,
+      "menos": 6,
+      "n": 10,
+      "p": 0.75390625
+    },
+    {
+      "indicador": "vigias_ativos",
+      "controle": 0.0,
+      "mudanca": 0.0,
+      "diferenca": 0.0,
+      "mais": 0,
+      "menos": 1,
+      "n": 10,
+      "p": 1.0
+    }
+  ]
+}

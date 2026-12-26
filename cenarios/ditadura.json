@@ -1,0 +1,29 @@
+{
+  "id": "ditadura",
+  "nome": "Quem governa",
+  "base": "cidade",
+  "categoria": "politica",
+  "descricao": "A mesma cidade com prefeito eleito, com um ditador (um morador sorteado) ou sem governo. O que o governante faz é escolha dele.",
+  "params": {},
+  "variantes": {
+    "controle": {},
+    "ditador": {
+      "governo": "ditador"
+    },
+    "ditador_sem_internet": {
+      "governo": "ditador",
+      "comunicacao": "radio"
+    },
+    "sem_governo": {
+      "governo": "nenhum"
+    }
+  },
+  "variantes_ajuda": {
+    "controle": "prefeito eleito, com limites",
+    "ditador": "um morador governa sozinho, sem eleição",
+    "ditador_sem_internet": "ditador e internet cortada",
+    "sem_governo": "ninguém governa nem cobra imposto"
+  },
+  "variante_padrao": "controle",
+  "turnos": 730
+}

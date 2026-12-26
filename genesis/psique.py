@@ -210,7 +210,8 @@ def gerar(sim, r, dependentes: bool = False, fracao_sombria: float = 0.0) -> Non
 
 
 PROFISSAO_F = {"padeiro": "padeira", "professor": "professora", "enfermeiro": "enfermeira", "padre": "freira",
-               "servidor": "servidora", "aposentado": "aposentada", "médico": "médica"}
+               "servidor": "servidora", "aposentado": "aposentada", "médico": "médica",
+               "desempregado": "desempregada"}
 
 
 def profissao(p) -> str:

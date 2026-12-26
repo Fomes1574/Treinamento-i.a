@@ -46,6 +46,16 @@ class Cidade(Sociedade):
             texto += f" Retenção de R$ {imposto / 100:.2f}."
         return ok, texto, dados, vistos
 
+    def fatos_publicos(self):
+        out = super().fatos_publicos()
+        if self.taxa:          # quem paga sabe que paga, e quem recebe sabe de onde vem
+            out.append(f"A prefeitura retém {self.taxa}% de cada salário e reparte o total igualmente entre os moradores.")
+        return out
+
+    def completar_obs(self, p, obs):
+        super().completar_obs(p, obs)
+        obs.status["retencao"] = self.taxa / 100
+
     def depois_das_acoes(self):
         super().depois_das_acoes()
         moradores = self.vivos()
@@ -99,8 +109,8 @@ class Prefeitura:
         self.rodada = 0
 
     def _eleito(self, cidade):
-        adultos = {p.pid: p for p in cidade.vivos()
-                   if p.age >= 18 and p.pid not in cidade.banidos and p.pid not in cidade.presos}
+        # Ser expulso de um prédio (cidade.banidos: prédio -> pessoas) não tira direitos políticos. Estar preso, sim.
+        adultos = {p.pid: p for p in cidade.vivos() if p.age >= 18 and p.pid not in cidade.presos}
         if self.titular not in adultos or self.rodada >= self.proxima_eleicao:
             candidatos = self.rng.sample(list(adultos), min(3, len(adultos)))
             if self.titular in adultos and self.titular not in candidatos:

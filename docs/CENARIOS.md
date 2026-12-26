@@ -20,7 +20,13 @@ python -m genesis.serve                           # Studio: escolha cenário, va
 | `escassez` | A comida vai acabar em ~10 anos e todos sabem. Quem divide, acumula ou rouba? | `padrao`, `sem_aviso`, `controle_abundancia` | 1 dia |
 | `meteoro` | Um meteoro cai em 10 anos e ninguém pode sair. Continuam trabalhando? Constroem abrigos? | `com_aviso`, `sem_aviso`, `aviso_curto` | 1 dia |
 | `inflacao` | Preços sobem 20% ao ano e os salários repõem só parte. | `inflacao_20`, `controle_3`, `hiperinflacao` | 1 dia |
-| `muro` | Um muro separa a periferia do centro rico, com portões controlados. | `controlados`, `abertos`, `fechados` | 1 dia |
+| `muro` | Um muro separa a periferia do centro rico, com portões controlados. A periferia tem uma feira pequena. | `controlados`, `abertos`, `fechados`, `fechados_sem_feira`, `fechados_seca` | 1 dia |
+| `cidade` | Uma cidade comum com contas, água, trânsito, internet, serviços e prefeito. Base para testar variáveis. | `padrao` | 1 dia |
+| `agua` (JSON) | Escassez e fartura de água | `controle`, `escassez`, `escassez_racionada`, `fartura` | 1 dia |
+| `sem_internet` (JSON) | Quem fica sabendo do quê, e quando | `controle`, `radio`, `mural` | 1 dia |
+| `ditadura` (JSON) | Quem governa | `controle`, `ditador`, `ditador_sem_internet`, `sem_governo` | 1 dia |
+| `sem_velhice` (JSON) | O corpo para aos 25 anos | `controle`, `sem_velhice` | 1 dia |
+| `so_trabalho` (JSON) | Jornadas diferentes | `controle`, `so_trabalho`, `semana_de_4_dias`, `4_dias_menos_horas` | 1 dia |
 | `seca` (JSON) | Oferta de comida cai ano a ano até parar | `padrao`, `racionamento`, `sem_aviso` | 1 dia |
 | `colapso_bancario` (JSON) | Inflação dispara no 2º ano; com ou sem resgate | `padrao`, `com_resgate` | 1 dia |
 
@@ -46,8 +52,8 @@ casas) é a mesma em todas as variantes: as execuções são pareadas.
     projeto fica pronto quando atinge o esforço necessário.
   - `acao_livre`: qualquer outra coisa. O motor registra, e quem está perto vê.
   - `propor_regra` e `votar` com o procedimento que o próprio agente escolher.
-- **Ciclo de vida** (`genesis/vida.py`, parâmetro `ciclo_de_vida`): as pessoas envelhecem, começam a trabalhar aos
-  18, aposentam-se aos 65, adoecem, sofrem acidentes e morrem numa idade-limite sorteada (média 78, desvio 9, teto
+- **Ciclo de vida** (`genesis/vida.py`, parâmetro `ciclo_de_vida`): as pessoas envelhecem, saem da escola aos
+  18 e procuram (ou não) emprego, podem se aposentar a partir dos 65, adoecem, sofrem acidentes e morrem numa idade-limite sorteada (média 78, desvio 9, teto
   `teto_idade` = 105), ou antes, por doença ou fatalidade. Crianças crescem e, aos 12, viram habitantes.
 - **Nascimentos:** casais de homem e mulher que moram juntos, com a mulher entre 18 e 44 anos. O número de filhos é
   planejado pelo casal (`planejar_filhos`; vale o menor dos dois desejos; teto `max_filhos` = 7). A fome reduz a
@@ -62,9 +68,43 @@ casas) é a mesma em todas as variantes: as execuções são pareadas.
 - **Ataques:** erram, ferem ou matam (`ferir_prob`).
 - **Muros e portões** (núcleo): só passa quem tem autorização. Um portão pode ser trancado, destrancado, forçado
   e arrombado. Quem atravessa fica registrado.
-- **Conservação:** comida nas pessoas + mercados + reserva + chão + esconderijos = inicial + entradas de fora −
+- **Conservação:** comida nas pessoas + mercados + bancas + reserva + chão + esconderijos = inicial + entradas de fora −
   consumida − perdida (arremessos que não passam). Roubo, doação, venda, arremesso e esconderijo só transferem
   comida. Há teste para isso.
+
+## Vida urbana: variáveis para montar qualquer sociedade (`genesis/cenarios/urbano.py`)
+
+Cada sistema liga por parâmetro, em qualquer cenário de sociedade. Desligado, não aparece para ninguém. Os sorteios
+são próprios, então ligar um sistema não embaralha os outros. `python -m genesis.run --listar` mostra todos.
+
+| Sistema | Liga com | O que acontece |
+|---|---|---|
+| Comércio pequeno | `comercio_local` | Moradores têm feira ou vendinha com dinheiro e estoque próprios. Compram de pequenos produtores (`fornecimento_local_dia`; o preço sobe quando falta e a seca reduz). O dinheiro da venda fica com o dono. Sem dinheiro ou mercadoria, a banca fecha. Pode ser roubada |
+| Água | `agua` | Reservatório, chuva, perdas nos canos, consumo por hábito e preço, conta mensal, racionamento. Abaixo de 50 L por dia adoece mais; perto de zero, sede. Projeto com "poço" ou "cisterna" no nome ajuda |
+| Comunicação | `comunicacao` | `internet` (mensagem e publicação), `radio` (todos ouvem anúncios) ou `mural` (só sabe quem entra num prédio público) |
+| Transporte | `transporte` | A pé, ônibus ou carro: custo, tempo, engarrafamento, acidente, atropelamento |
+| Custo de vida | `custo_vida` | Moradia e outros gastos. O que não é pago vira dívida |
+| Serviços | `servicos` | Energia, ruas, limpeza e saúde pública se desgastam sem dinheiro no cofre |
+| Governo | `governo` | `eleito` ou `ditador`: quem governa é um morador, que decreta imposto, auxílio, jornada, racionamento, tarifa, teto de preço, leis em texto. Pode desviar dinheiro, renunciar ou sofrer golpe |
+| Jornada | `jornada_horas`, `dias_trabalho_semana` | O salário acompanha as horas; 55 horas por semana ou mais agravam doenças |
+| Proteção social | `protecao_social` | Benefício para família pobre, merenda, abrigo para criança sem nenhum adulto |
+| Vida | `envelhecimento`, `escolha_profissional`, `heranca`, `aviso_obito` | Velhice, emprego e aposentadoria por escolha, herança para quem sabe da morte |
+
+**Procedência dos números:** `python -m genesis.referencias` lista cada parâmetro como dado (com fonte), convenção ou
+hipótese. **Bem-estar** (`bem_estar_medio`, 0 a 10) é calculado de fora, e os habitantes não o veem. Serve para comparar
+cidades. O peso do tempo livre é hipótese (`peso_tempo_livre`); teste outros valores antes de concluir que trabalhar
+demais deixa a população infeliz. A média só inclui quem está vivo: olhe também `populacao_viva`.
+
+### Comparar cidades gêmeas
+
+```bash
+python -m genesis.comparar --cenario agua                          # cada variante contra o controle, 10 cidades
+python -m genesis.comparar --cenario muro --controle fechados_sem_feira --variantes fechados --ticks 365 --humans 20
+python -m genesis.comparar --cenario cidade --mudar jornada_horas=12 --mudar comunicacao=mural --ticks 365
+```
+
+A mesma cidade, com as mesmas pessoas, roda com e sem a mudança. O relatório diz em quantas das 10 a diferença foi
+para o mesmo lado e se isso pode ser acaso.
 
 ## Quem são os habitantes: personalidade, passado e família (`genesis/psique.py`)
 
@@ -259,4 +299,4 @@ Com o cérebro mock o lote roda em paralelo. Com LLM roda em sequência, porque 
   fazê-las cumprir (prender, punir, expulsar, confiscar); a existência de regras adotadas só dá um pouco mais de
   apoio a quem age.
 - Os números do ciclo de vida (doença, fertilidade, idade-limite) são aproximações para uma cidade pequena, não
-  dados demográficos calibrados. A escolha de profissão e a aposentadoria ainda são automáticas.
+  dados demográficos calibrados.

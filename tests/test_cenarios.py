@@ -35,6 +35,7 @@ def digest(sim) -> str:
 def total_comida(sim) -> float:
     c, w = sim.cenario, sim.world
     return (sum(p.recursos.get("comida", 0.0) for p in sim.people.values()) + sum(c.estoque.values()) + c.reserva
+            + sum(b["estoque"] for b in c.pontos.values())
             + w.ground_total("comida") + sum(v.get("comida", 0.0) for v in w.stash.values())
             + sum(d.get("comida", 0.0) for p in sim.people.values() for d in p.dependentes))
 
@@ -44,7 +45,8 @@ SOCIEDADE = [c for c in ALL if c != "surto"]
 
 
 def test_catalogo_tem_os_pedidos():
-    for c in ("surto", "sociedade", "escassez", "meteoro", "inflacao", "muro"):
+    for c in ("surto", "sociedade", "escassez", "meteoro", "inflacao", "muro", "cidade", "agua", "ditadura",
+              "sem_internet", "sem_velhice", "so_trabalho"):
         assert c in ALL
     for c in ("seca", "colapso_bancario"):     # exemplos em JSON na pasta cenarios/
         assert c in ALL and get(c).ORIGEM.endswith(".json")

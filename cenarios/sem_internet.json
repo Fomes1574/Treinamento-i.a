@@ -1,0 +1,24 @@
+{
+  "id": "sem_internet",
+  "nome": "Cidade sem internet",
+  "base": "cidade",
+  "categoria": "comunicacao",
+  "descricao": "A mesma cidade, com e sem internet. Muda quem fica sabendo do quê, e quando.",
+  "params": {},
+  "variantes": {
+    "controle": {},
+    "radio": {
+      "comunicacao": "radio"
+    },
+    "mural": {
+      "comunicacao": "mural"
+    }
+  },
+  "variantes_ajuda": {
+    "controle": "internet para 89% das pessoas",
+    "radio": "sem internet; todos ouvem os anúncios no rádio",
+    "mural": "sem internet nem rádio; avisos só no mural dos prédios públicos"
+  },
+  "variante_padrao": "controle",
+  "turnos": 730
+}

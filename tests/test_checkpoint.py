@@ -132,11 +132,11 @@ def test_preserva_arquivos_existentes(tmp_path):
     assert existente.read_bytes() == b"conteudo anterior"
 
 
-def test_cli_rejeita_cenario_fora_do_escopo(tmp_path):
+def test_cli_rejeita_cerebro_fora_do_escopo(tmp_path):
     arquivo = tmp_path / "pausa.sqlite"
-    result = call_genesis("--cenario", "sociedade", "--pausar-no-turno", 5, "--checkpoint", arquivo)
+    result = call_genesis("--brain", "ollama:x", "--pausar-no-turno", 5, "--checkpoint", arquivo)
     assert result.returncode != 0
-    assert "surto com cérebro mock" in result.stderr
+    assert "só com cérebro mock" in result.stderr
     assert not arquivo.exists()
 
 
@@ -146,3 +146,23 @@ def test_rejeita_execucao_ja_encerrada(tmp_path):
         sim.run(ticks=2)
         with pytest.raises(ValueError, match="execução aberta"):
             checkpoint.salvar(sim, tmp_path / "pausa.sqlite")
+
+
+@pytest.mark.parametrize("cenario,variante,pausa", [
+    ("sociedade", None, 40), ("muro", "fechados", 35), ("cidade", None, 60), ("meteoro", None, 0),
+])
+def test_retomada_da_sociedade_equivale_a_execucao_continua(cenario, variante, pausa, tmp_path):
+    cfg = Scenario(seed=5, cenario=cenario, condition=variante, n_humans=16, ticks=110)
+    inteira, pausada = Simulation(cfg, MockBrain(5)), Simulation(cfg, MockBrain(5))
+    with closing(inteira.log.db), closing(pausada.log.db):
+        inteira.run()
+        pausada.advance(pausa)
+        arquivo = tmp_path / "pausa.sqlite"
+        checkpoint.salvar(pausada, arquivo)
+        retomada = checkpoint.abrir(arquivo)
+        with closing(retomada.log.db):
+            assert retomada.cenario.sim is retomada and retomada.log.events() == pausada.log.events()
+            retomada.run(ticks=cfg.ticks - pausa)
+            assert retomada.log.digest() == inteira.log.digest()
+            assert retomada.cenario.indicadores() == inteira.cenario.indicadores()
+            assert snapshot_rows(retomada.log) == snapshot_rows(inteira.log)

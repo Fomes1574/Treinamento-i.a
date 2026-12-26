@@ -250,7 +250,7 @@ class Simulation:
             proposals=props, rules=rules, memories=retrieve(self.memories[p.pid], t, k=self.cenario_cls.MEMORIAS_POR_TURNO,
                                                          unicas=self.cenario_cls.MEMORIAS_UNICAS),
             places=[bb.name for bb in w.buildings.values()] + ["rua"], salience=salience,
-            cenario=self.cfg.cenario, acoes=list(self.cenario_cls.ACOES), turnos_por_dia=self.ticks_per_day)
+            cenario=self.cfg.cenario, acoes=self.cenario.acoes_ativas(), turnos_por_dia=self.ticks_per_day)
         self.cenario.completar_obs(p, obs)
         return obs
 
@@ -318,7 +318,7 @@ class Simulation:
         """Valida e executa. Devolve (aceita, resultado visível, payload, visible_to)."""
         w, t, a = self.world, self.tick, it.acao
         here = w.building_of(p.pos)
-        if a not in self.cenario_cls.ACOES:
+        if a not in self.cenario.acoes_ativas():
             return False, "Isso não é possível neste mundo.", {}, []
         custom = self.cenario.aplicar(p, it)
         if custom is not None:
@@ -335,6 +335,7 @@ class Simulation:
             p.pos = nxt
             return True, "Você andou.", {"pos": list(nxt)}, []
         if a == "ir_para":
+            origem = p.pos
             dest = self.resolve_place(it.destino)
             if dest is None:
                 return False, f"Você não conhece o lugar '{it.destino}'.", {}, []
@@ -387,6 +388,10 @@ class Simulation:
                     break
                 p.pos = nxt
             chegou = p.pos == goal if dest == "rua" else w.buildings[dest].contains(p.pos)
+            nota = self.cenario.depois_de_mover(p, origem, it)
+            if nota:
+                return True, f"Você foi em direção à {it.destino} {nota}.", {
+                    "destino": dest, "pos": list(p.pos), "chegou": chegou, "meio": nota}, []
             return True, f"Você caminhou em direção à {it.destino}.", {
                 "destino": dest, "pos": list(p.pos), "chegou": chegou,
             }, []

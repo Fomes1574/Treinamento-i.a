@@ -1,4 +1,7 @@
-"""Checkpoints independentes de uma execução do Surto com MockBrain."""
+"""Checkpoints independentes de uma execução com MockBrain, em qualquer cenário.
+
+O Surto conserva o formato original (versão 1). Os outros cenários usam a versão 2, o estado completo (estado.py).
+"""
 from __future__ import annotations
 
 import hashlib
@@ -13,19 +16,24 @@ from pathlib import Path
 
 from .arbitro import ArbitroRegras
 from .brains.mock import MockBrain
-from .cenarios.surto import Surto
 from .config import Scenario
 from .engine import Proposal, Simulation
 from .entities import Person
+from .estado import exportar, importar
 from .eventlog import SCHEMA_VERSION, EventLog
 from .perception import Heard, Memory
 
 VERSION = 1
+VERSION_GERAL = 2
 
 
 def validar(sim: Simulation) -> None:
-    if type(sim.cenario) is not Surto or type(sim.brain) is not MockBrain or type(sim.arbitro) is not ArbitroRegras:
-        raise ValueError("Checkpoints disponíveis para o cenário surto com cérebro mock e árbitro de regras.")
+    if type(sim.brain) is not MockBrain or type(sim.arbitro) is not ArbitroRegras:
+        raise ValueError("Checkpoints disponíveis só com cérebro mock e árbitro de regras.")
+
+
+def _versao(cenario: str) -> int:
+    return VERSION if cenario == "surto" else VERSION_GERAL
 
 
 def _state(sim: Simulation) -> dict:
@@ -140,7 +148,9 @@ def salvar(sim: Simulation, arquivo: str | Path) -> None:
         raise ValueError("O checkpoint requer uma execução aberta no limite entre dois turnos.")
 
     path = Path(arquivo)
-    state_json = json.dumps(_state(sim), ensure_ascii=False, allow_nan=False)
+    versao = _versao(sim.cfg.cenario)
+    dados = _state(sim) if versao == VERSION else {"tick": sim.tick, "brain_seed": sim.brain.seed, "nos": exportar(sim)}
+    state_json = json.dumps(dados, ensure_ascii=False, allow_nan=False)
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", delete=False) as temp:
         tmp_path = Path(temp.name)
@@ -152,7 +162,7 @@ def salvar(sim: Simulation, arquivo: str | Path) -> None:
                 cfg_json, = db.execute("SELECT scenario_json FROM runs WHERE run_id=?", (log.run_id,)).fetchone()
                 db.execute("CREATE TABLE checkpoint (version, run_id, state_json, digest)")
                 db.execute("INSERT INTO checkpoint VALUES (?, ?, ?, ?)",
-                           (VERSION, sim.run_id, state_json, _digest(state_json, cfg_json, log)))
+                           (versao, sim.run_id, state_json, _digest(state_json, cfg_json, log)))
         os.link(tmp_path, path)  # Publica o arquivo inteiro sem substituir um arquivo existente.
     finally:
         tmp_path.unlink()
@@ -167,14 +177,14 @@ def abrir(arquivo: str | Path, db_saida: str | Path | None = None) -> Simulation
             source.execute("PRAGMA trusted_schema=OFF")
             source.execute("BEGIN")
             row = source.execute("SELECT version, run_id, state_json, digest FROM checkpoint").fetchone()
-            if row is None or row[0] != VERSION:
+            if row is None or row[0] not in (VERSION, VERSION_GERAL):
                 raise ValueError("Versão de checkpoint incompatível.")
-            _, run_id, state_json, digest = row
+            versao, run_id, state_json, digest = row
             scenario_json, brain, version = source.execute(
                 "SELECT scenario_json, brain, schema_version FROM runs WHERE run_id=?", (run_id,),
             ).fetchone()
             cfg_data = json.loads(scenario_json)
-            if version != SCHEMA_VERSION or cfg_data["cenario"] != "surto" or brain != "mock":
+            if version != SCHEMA_VERSION or versao != _versao(cfg_data["cenario"]) or brain != "mock":
                 raise ValueError("Cenário, cérebro ou formato de registro incompatível com o checkpoint.")
 
             state = json.loads(state_json)
@@ -187,13 +197,16 @@ def abrir(arquivo: str | Path, db_saida: str | Path | None = None) -> Simulation
             setup = EventLog()
             with closing(setup.db):
                 sim = Simulation(cfg, MockBrain(state["brain_seed"]), setup, run_id=run_id)
-                _restore(sim, state)
+                if versao == VERSION:
+                    _restore(sim, state)
+                else:
+                    importar(sim, state["nos"])
             sim.log = EventLog()
             with sim.log.db:
                 _copy_run(source, sim.log, run_id)
             if _digest(state_json, scenario_json, sim.log) != digest:
                 raise ValueError("Checkpoint com estado ou histórico corrompido.")
-    except (sqlite3.Error, KeyError, TypeError, ValueError, OverflowError) as exc:
+    except (sqlite3.Error, KeyError, TypeError, ValueError, OverflowError, IndexError, AttributeError) as exc:
         if sim is not None:
             sim.log.db.close()
         raise ValueError(f"Não foi possível abrir o checkpoint: {exc}") from exc

@@ -353,7 +353,7 @@ def test_correcoes_da_primeira_rodada_com_llm():
     q.pos = casa.interior()[0]
     if q.workplace and q.workplace != q.home:
         ok, res, pay, _ = sim.apply(q, Intent(acao="trabalhar"))
-        assert ok and "em direção ao seu trabalho" in res
+        assert ok and ("em direção ao seu trabalho" in res or "recebeu" in res)      # ir e trabalhar cabem no mesmo dia
 
 
 @pytest.mark.parametrize("texto,peca", [

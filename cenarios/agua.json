@@ -1,0 +1,33 @@
+{
+  "id": "agua",
+  "nome": "Água: escassez e fartura",
+  "base": "cidade",
+  "categoria": "recursos",
+  "descricao": "A mesma cidade com pouca, com normal ou com muita água. Compare consumo, conta, doença e gasto.",
+  "params": {},
+  "variantes": {
+    "controle": {},
+    "escassez": {
+      "agua_captacao_dia": 70.0,
+      "agua_nivel_inicial": 0.35
+    },
+    "escassez_racionada": {
+      "agua_captacao_dia": 70.0,
+      "agua_nivel_inicial": 0.35,
+      "agua_racionamento": 60.0
+    },
+    "fartura": {
+      "agua_captacao_dia": 700.0,
+      "agua_nivel_inicial": 1.0,
+      "agua_tarifa_m3": 1.5
+    }
+  },
+  "variantes_ajuda": {
+    "controle": "chuva suficiente para o consumo médio",
+    "escassez": "entra só um quarto da água necessária",
+    "escassez_racionada": "a mesma seca, com limite de 60 litros por pessoa desde o início",
+    "fartura": "água sobrando e barata"
+  },
+  "variante_padrao": "controle",
+  "turnos": 730
+}

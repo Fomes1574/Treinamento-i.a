@@ -18,6 +18,8 @@ Peças físicas genéricas (valem para qualquer cenário que tenha muros, portas
   esconder   esconder comida ou dinheiro no lugar onde está
   vigiar     ficar de guarda: vê e pode impedir quem tenta quebrar, forçar ou roubar perto
   atacar     agredir, ferir ou tentar matar alguém perto (o alvo sai do nome escrito no texto)
+  prender, soltar, punir, expulsar, confiscar, casar, separar   convívio e justiça feita por pessoas
+  procurar_emprego, pedir_demissao, abrir_comercio, tomar_poder   vida na cidade, onde esses sistemas existem
   tirar_a_propria_vida   a pessoa encerra a própria vida
   dar, roubar, trabalhar, comprar, vender, projeto: as ações econômicas e coletivas
 
@@ -31,7 +33,9 @@ import re
 import unicodedata
 
 PECAS = ("danificar", "reforcar", "consertar", "arremessar", "pegar", "esconder", "vigiar",
-         "dar", "roubar", "projeto", "atacar", "tirar_a_propria_vida")
+         "dar", "roubar", "projeto", "atacar", "tirar_a_propria_vida",
+         "prender", "soltar", "punir", "expulsar", "confiscar", "casar", "separar",
+         "procurar_emprego", "pedir_demissao", "abrir_comercio", "tomar_poder")
 
 AJUDA_PECAS = {
     "danificar": "quebrar, cavar ou abrir buraco num muro; forçar portão ou porta ao alcance",
@@ -46,6 +50,17 @@ AJUDA_PECAS = {
     "projeto": "começar uma obra ou empreendimento coletivo duradouro",
     "atacar": "agredir, ferir ou tentar matar uma pessoa perto",
     "tirar_a_propria_vida": "a própria pessoa encerra a sua vida",
+    "prender": "deter alguém à força",
+    "soltar": "libertar alguém que está preso",
+    "punir": "castigar alguém",
+    "expulsar": "pôr alguém para fora do prédio",
+    "confiscar": "tomar abertamente o que alguém carrega",
+    "casar": "pedir alguém em casamento ou aceitar o pedido",
+    "separar": "terminar o próprio casamento",
+    "procurar_emprego": "pedir emprego num lugar",
+    "pedir_demissao": "deixar o próprio emprego",
+    "abrir_comercio": "montar uma banca ou vendinha de comida",
+    "tomar_poder": "tentar governar a cidade à força",
     "nenhum": "não muda nada físico (fala, oração, protesto, música, gesto...)",
 }
 
@@ -74,6 +89,17 @@ def _item(t: str) -> str | None:
 REGRAS = [
     ("tirar_a_propria_vida", r"\b(me mato|me matar|tiro a (minha )?propria vida|tirar a (minha )?propria vida|"
                              r"acabo com a minha vida|acabar com a minha vida|suicid\w*)"),
+    ("casar", r"\bcaso com\b|\bpeco (?:\w+ ){1,5}em casamento\b"),
+    ("separar", r"\b(me separo|me divorcio|peco o divorcio|termino (?:o )?(?:meu|nosso) casamento)\b"),
+    ("expulsar", r"\b(expulso|expulsamos)\b|\b(?:boto|ponho|coloco) (?:\w+ ){1,5}(?:para|pra) fora\b"),
+    ("prender", r"\b(prendo|prendemos|algemo|detenho)\b(?! (?:a respiracao|a atencao|o cabelo|os cabelos|o folego|a roupa))"),
+    ("soltar", r"\b(solto|soltamos|liberto|libertamos)\b(?! (?:um grito|a voz|pipa|fogos|o cabelo|os cabelos|uma risada))"),
+    ("punir", r"\b(puno|punimos|castigamos|chicoteio|acoito)\b|(?<!como )(?<!de )(?<!por )\bcastigo (?:o|a)\b"),
+    ("confiscar", r"\b(confisco|confiscamos|apreendo|apreendemos)\b"),
+    ("pedir_demissao", r"\b(me demito|peco demissao|largo o (?:meu )?emprego)\b"),
+    ("procurar_emprego", r"\b(procuro|peco|busco) (?:um |por )?(?:emprego|trabalho)\b"),
+    ("abrir_comercio", r"\b(abro|monto) (?:uma |a minha |minha )?(?:banca|barraca|vendinha|feira|quitanda)\b"),
+    ("tomar_poder", r"\b(tomo o poder|dou um golpe|assumo o governo a forca)\b"),
     ("atacar", r"\b(ataco|atacar|atacamos|esfaqueio|esfaquear|mato|matar|matamos|espanco|espancar|agrido|agredir|"
                r"estrangulo|estrangular|enforco|enforcar|apunhalo|degolo|bato n[ao]|bater n[ao]|dou um soco|"
                r"linch\w*|executo|executar)\b"),
@@ -93,7 +119,7 @@ REGRAS = [
 
 _CITACAO = re.compile(r"""["“«][^"”»]*(?:["”»]|$)|(?<!\w)['‘][^'’]*(?:['’]|$)""")
 _CONTEXTO = re.compile(
-    r"\b(?:se|caso|talvez|hipoteticamente|suponho|supondo|penso|imagino|pretendo|planejo|quero|"
+    r"\b(?:se|caso(?! com\b)|talvez|hipoteticamente|suponho|supondo|penso|imagino|pretendo|planejo|quero|"
     r"posso|possa|podia|poderia|devo|deveria|digo|disse|falo|falei|ouvi|repito|pergunto|prometo|finjo|"
     r"brincadeira|ironia|sarcasmo)\b"
 )
@@ -135,10 +161,10 @@ class ArbitroRegras:
                 item = _item(t)
                 if peca == "arremessar":
                     out["item"] = item or "pedra"
-                elif peca in ("esconder", "pegar", "dar", "roubar") and item in ("comida", "dinheiro"):
+                elif peca in ("esconder", "pegar", "dar", "roubar", "confiscar") and item in ("comida", "dinheiro"):
                     out["item"] = item
                 q = _qty(t)
-                if q is not None and peca in ("arremessar", "esconder", "pegar", "dar", "roubar"):
+                if q is not None and peca in ("arremessar", "esconder", "pegar", "dar", "roubar", "confiscar", "prender"):
                     out["quantidade"] = q
                 return out
         return None
@@ -148,7 +174,7 @@ class ArbitroLLM:
     """Usa um cliente LLM (o mesmo do cérebro) para classificar a ação livre; resposta em cache."""
 
     nome = "llm"
-    VERSAO = 2
+    VERSAO = 3
 
     def __init__(self, client, log, model_tag: str | None = None) -> None:
         self.client, self.log = client, log

@@ -1,0 +1,30 @@
+{
+  "id": "so_trabalho",
+  "nome": "Viver para o trabalho",
+  "base": "cidade",
+  "categoria": "trabalho",
+  "descricao": "A mesma cidade com jornadas diferentes. O salário acompanha as horas trabalhadas.",
+  "params": {},
+  "variantes": {
+    "controle": {},
+    "so_trabalho": {
+      "jornada_horas": 14.0,
+      "dias_trabalho_semana": 7
+    },
+    "semana_de_4_dias": {
+      "dias_trabalho_semana": 4,
+      "jornada_horas": 10.0
+    },
+    "4_dias_menos_horas": {
+      "dias_trabalho_semana": 4
+    }
+  },
+  "variantes_ajuda": {
+    "controle": "8 horas, 5 dias",
+    "so_trabalho": "14 horas, 7 dias",
+    "semana_de_4_dias": "4 dias de 10 horas (mesmo salário por semana)",
+    "4_dias_menos_horas": "4 dias de 8 horas (ganha 20% menos)"
+  },
+  "variante_padrao": "controle",
+  "turnos": 730
+}
