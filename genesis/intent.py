@@ -108,6 +108,9 @@ def intent_json_schema(acoes: list[str] | tuple[str, ...] | None = None, transpo
             schema["properties"].pop(k, None)
     if not transporte:
         schema["properties"].pop("meio", None)
+    if acoes and "votar" not in acoes:
+        schema["properties"].pop("voto", None)
+        schema["properties"]["proposta_id"]["description"] = "Id de um projeto que já existe."
     if not acoes or "decretar" not in acoes:
         schema["properties"].pop("medida", None)
     return schema

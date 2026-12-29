@@ -193,17 +193,29 @@ def test_imprevisto_pode_pausar_o_plano_sem_trocar_o_objetivo():
 
 
 @pytest.mark.parametrize("etapa", [{"acao": "comprar"}, {"acao": "mover"}, {"acao": "ir_para"}])
-def test_etapa_invalida_rejeita_o_plano_antes_da_primeira_acao(etapa):
+def test_etapa_invalida_descarta_o_plano_e_mantem_a_acao_escolhida(etapa):
     cliente = Cliente(plano("mover", [etapa], direcao="L"))
     sim, p = simulacao(cliente)
     p.pos = (1, 1)
 
     sim.step()
 
-    assert p.pos == (1, 1)
+    assert p.pos == (2, 1)                       # a pessoa fez o que escolheu
     unica, = decisoes(sim, p)
-    assert unica["payload"]["origem"] == "falha_parse"
-    assert not sim.log.events("plano")
+    assert unica["payload"]["origem"] == "llm"
+    assert not sim.log.events("plano")           # mas nenhuma etapa inválida virou plano
+    erro, = sim.log.db.execute("SELECT error FROM llm_calls").fetchone()
+    assert erro.startswith("plano descartado")
+
+
+def test_pensamento_comprido_nao_anula_a_decisao_e_plano_sem_acao_continua_invalido():
+    sim, p = simulacao(Cliente({"acao": "mover", "direcao": "L", "pensamento": "x" * 900}))
+    p.pos = (1, 1)
+    sim.step()
+    assert p.pos == (2, 1)
+    sim, p = simulacao(Cliente({"plano": {"objetivo": "Sair", "etapas": []}}))
+    sim.step()
+    assert decisoes(sim, p)[0]["payload"]["origem"] == "falha_parse"
 
 
 def test_plano_parado_nao_faz_a_pessoa_perder_dias_e_e_largado_se_ignorado():

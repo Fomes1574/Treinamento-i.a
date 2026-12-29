@@ -171,7 +171,7 @@ def report_sociedade(log: EventLog, s: dict) -> str:
     if s["llm"]["chamadas"]:
         lines.append(f"Chamadas ao LLM: {s['llm']}")
     lines += linha_do_tempo(log) + por_pessoa(log)
-    lines += amostra_llm(log)
+    lines += amostra_llm(log) + respostas_com_defeito(log)
     return "\n".join(lines)
 
 
@@ -206,6 +206,21 @@ def amostra_llm(log: EventLog, k: int = 40) -> list[str]:
     return out if rej else out + ["- nenhuma"]
 
 
+def respostas_com_defeito(log: EventLog, k: int = 12) -> list[str]:
+    """Respostas do modelo que não puderam ser usadas (a pessoa perdeu a vez) ou que vieram com um plano inválido."""
+    rows = log.db.execute("SELECT tick, agent, parsed_ok, error, response, output_tokens FROM llm_calls WHERE run_id=? AND "
+                          "transport_ok=1 AND (parsed_ok=0 OR error IS NOT NULL) ORDER BY id", (log.run_id,)).fetchall()
+    if not rows:
+        return []
+    out = ["", f"## Respostas do modelo com defeito ({len(rows)}, das quais {sum(not r[2] for r in rows)} perderam a vez)", ""]
+    out += [f"- {n} vezes: {motivo}" for motivo, n in Counter(r[3] for r in rows).most_common()] + [""]
+    for t, pid, _, erro, texto, tokens in rows[:k]:
+        texto = " ".join((texto or "").split())
+        texto = texto if len(texto) <= 420 else f"{texto[:200]} [...] {texto[-200:]}"
+        out.append(f"- t{t} {pid} ({erro}; {tokens} tokens): `{texto.replace('`', chr(39))}`")
+    return out
+
+
 MARCANTES = ("dar", "roubar", "atacar", "propor_regra", "danificar", "forcar_porta", "acao_livre", "projeto", "casar", "separar",
              "prender", "soltar", "punir", "expulsar", "confiscar", "arremessar", "trancar_porta", "abrir_comercio",
              "procurar_emprego", "pedir_demissao", "tomar_poder", "decretar", "esconder")
@@ -226,7 +241,8 @@ def linha_do_tempo(log: EventLog, k: int = 80) -> list[str]:
                 and (e["type"] in MARCANTES or (e["type"] == "comprar" and pay["intencao"].get("alvo") and pay.get("de"))):
             it = pay["intencao"]
             extra = ", ".join(str(it[c]) for c in ("alvo", "destino", "item", "quantidade", "texto") if it.get(c) not in (None, ""))
-            atos.append((e["seq"], f"- t{e['tick']} {nome(e['actor'])}: {e['type']}({extra})"))
+            fim = " → não conseguiu" if pay.get("sucesso") is False else ""
+            atos.append((e["seq"], f"- t{e['tick']} {nome(e['actor'])}: {e['type']}({extra}){fim}"))
     corte = atos if len(atos) <= k else [atos[i * (len(atos) - 1) // (k - 1)] for i in range(k)]
     titulo = f"## Linha do tempo (mortes e atos marcantes{'' if corte is atos else f'; {k} de {len(atos)} atos'})"
     return ["", titulo, ""] + ([t for _, t in sorted(mortes + corte)] or ["- nada marcante"])

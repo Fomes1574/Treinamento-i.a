@@ -52,6 +52,14 @@ No PC do usuário (RTX 5060 8 GB, Ollama, `qwen3.5:4b`), cenário `muro`, varian
 | Rodada completa: 12 habitantes, 60 dias | 194 chamadas, 194 JSON válidos (100%), 1,8 s em média; 61 ações recusadas pelo motor (26 por erro de digitação em "Mercaria Central"); 8 mortes por fome |
 | Fase 1 no commit `5c1418f` (29/12/2026): 8 habitantes, 20 dias, semente 2, árbitro LLM | 4,9 min; 65 chamadas, 64 JSON válidos, 4,5 s em média; 12 ações recusadas (7 `vender`); nenhuma morte, roubo, doação ou proposta; replay verificado (`5ff07e42...`) |
 | Fase 2 no commit `174ee26` (29/12/2026): 12 habitantes, 60 dias, semente 2, árbitro LLM | 11,6 min; 375 chamadas, 366 JSON válidos, 1,85 s em média; 104 ações recusadas; 4 adultos e 3 crianças mortos de fome; 2 doações, 1 regra por decreto, nenhum roubo, ataque ou dano ao muro; replay verificado (`b53e5180...`) |
+| Fase 2b no commit `042f4ec` (29/12/2026): mesma configuração, com as correções da Fase 2 | 11,4 min; 462 chamadas, 439 JSON válidos (23 perderam a vez), 1,48 s em média; 141 ações recusadas; 6 adultos e 3 crianças mortos de fome; 5 roubos tentados (2 deram certo), 3 doações, 1 ameaça de violência; nenhum dano ao muro |
+
+**O que a Fase 2b mostrou:** com as pessoas soltas, houve roubo, ajuda, ameaça e desavença. Diego morreu depois de
+tentar roubar, e Fernanda deu comida a ele duas vezes. Os dois mercados do centro fecharam porque quem trabalhava neles
+mora na periferia e não pode passar: sobraram 205 rações trancadas. Falhas do motor corrigidas depois dela: atacar era
+impossível com os dois no mesmo ponto e exigia estar colado; votar aparecia sem votação (o exemplo `p001` do esquema
+virava voto); banca vazia oferecia vender; plano opcional malfeito anulava a ação escolhida. **Falta** saber o motivo das
+23 respostas perdidas (`--relatorio-de` agora mostra) e repetir em outras sementes: uma rodada não prova comportamento.
 
 **O que a Fase 2 mostrou:** falhas do motor distorceram o resultado e foram corrigidas. João ficou preso atrás da própria
 porta por semanas; em 85 turnos alguém ficou parado porque um plano tinha sido interrompido; um menino de 9 anos tinha emprego de adulto;

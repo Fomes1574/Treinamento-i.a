@@ -1162,7 +1162,10 @@ class Urbano:
             fora |= {"candidatar", "votar_em"}
         if p.age < 16:
             fora |= {"casar", "separar", "planejar_filhos", "procurar_emprego", "abrir_comercio", "tomar_poder", "votar_em"}
-        if p.recursos.get("comida", 0.0) < 0.1 and not p.recursos.get("carro") and "abastecer" in fora:
+        if not obs.proposals and not any(r["procedimento"] == "decreto" for r in obs.rules):
+            fora.add("votar")                        # não há nada em votação aqui
+        estoque = 0.0 if "abastecer" in fora else self.pontos[p.workplace]["estoque"]
+        if p.recursos.get("comida", 0.0) < 0.1 and not p.recursos.get("carro") and estoque < 0.1:
             fora.add("vender")                       # não há nada para vender
         obs.acoes = [a for a in obs.acoes if a not in fora]
         here = self._here(p)

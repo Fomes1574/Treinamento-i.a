@@ -67,6 +67,13 @@ class PlanoAtivo:
         return self.etapas[self.indice]
 
 
+def motivo_curto(e: Exception) -> str:
+    erros = e.errors() if hasattr(e, "errors") else []
+    if erros:
+        return f"{'.'.join(str(x) for x in erros[0]['loc'])} ({erros[0]['type']})"[:200]
+    return (type(e).__name__ if isinstance(e, json.JSONDecodeError) else str(e) or type(e).__name__)[:200]
+
+
 def _campos_acao(intent: Intent) -> dict:
     return intent.model_dump(exclude={"pensamento", "perigo"}, exclude_none=True)
 
@@ -104,6 +111,25 @@ class Planejamento:
             plano = self.planos.get(pid)
             if plano is None or _campos_acao(plano.atual) != _campos_acao(intent):
                 raise ValueError("retomada sem a ação da etapa atual")
+
+    def interpretar(self, pid: str, dados: dict, acoes: list[str]) -> tuple[DecisaoLLM, Intent, str | None]:
+        """A ação escolhida vale por si. Um plano opcional malfeito é descartado, sem anular a decisão da pessoa."""
+        if not isinstance(dados, dict):
+            raise ValueError("a resposta não é um objeto")
+        if isinstance(dados.get("pensamento"), str):
+            dados = {**dados, "pensamento": dados["pensamento"][:400]}
+        sem_plano = {k: v for k, v in dados.items() if k != "plano"}
+        intent = Intent.model_validate(sem_plano)
+        if acoes and intent.acao not in acoes:
+            raise ValueError("ação fora deste mundo")
+        if dados.get("plano") is not None and "acao" not in dados:
+            raise ValueError("decisão sobre o plano sem ação imediata")
+        try:
+            decisao = DecisaoLLM.model_validate(dados)
+            self.validar(pid, decisao, intent, acoes)
+            return decisao, intent, None
+        except ValueError as e:                         # inclui ValidationError
+            return DecisaoLLM.model_validate(sem_plano), intent, f"plano descartado: {motivo_curto(e)}"
 
     def registrar_decisao(self, pid: str, tick: int, decisao: DecisaoLLM, intent: Intent) -> None:
         proposta = decisao.plano

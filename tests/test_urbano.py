@@ -463,3 +463,72 @@ def test_relatorio_mostra_mortes_pessoas_e_pode_ser_refeito_do_arquivo(tmp_path,
     main(["--db", str(db), "--relatorio-de", run_id, "--report", str(md)])
     assert md.read_text(encoding="utf-8").strip() == primeiro.strip() and db.read_bytes() == antes
     assert "morreu**" in primeiro and "## Cada pessoa" in primeiro
+
+
+def test_num_turno_de_um_dia_da_para_chegar_ate_quem_se_viu():
+    sim = make("sociedade")
+    p, q = adulto(sim, 0), adulto(sim, 1)
+    rua = [c for c in sim.world.street_cells() if sim.world.next_step((1, 1), c)]
+    for distancia in (0, 4):
+        p.pos = rua[0]
+        q.pos = next(c for c in rua if sim.world.dist(c, p.pos) == distancia)
+        sim.perceive(p)
+        sim.refs[p.pid] = {q.name: q.pid}
+        ok, texto, _ = faz(sim, p, acao="atacar", alvo=q.name)
+        assert ok, texto
+        q.status, q.saude, q.recursos["comida"] = p.status, 1.0, 0.0
+
+
+def test_o_muro_continua_no_caminho_de_quem_quer_chegar_perto():
+    sim = make("muro", "fechados")
+    p, q = adulto(sim, 0), adulto(sim, 1)
+    muro = sim.world
+    y = next(y for y in range(1, 30) if muro.passable((20, y)) and muro.passable((24, y))
+             and muro.building_of((20, y)) is None and muro.building_of((24, y)) is None)
+    p.pos, q.pos = (20, y), (24, y)
+    for g in muro.gates.values():
+        g.key_holders.discard(p.pid)
+    sim.refs[p.pid] = {q.name: q.pid}
+    assert not faz(sim, p, acao="atacar", alvo=q.name)[0] and p.pos == (20, y)
+
+
+def test_votar_so_aparece_com_algo_em_votacao_e_o_exemplo_de_proposta_nao_vai_ao_modelo():
+    from genesis.brains.planejamento import esquema_decisao
+    sim = make("muro", "fechados")
+    p, q = adulto(sim, 0), adulto(sim, 1)
+    obs = sim.perceive(p)
+    assert "votar" not in obs.acoes and "p001" not in str(esquema_decisao(obs.acoes))
+    casa = sim.world.buildings["b02"]
+    p.pos = q.pos = casa.interior()[0]
+    assert faz(sim, q, acao="propor_regra", texto="Dividir a comida")[0]
+    obs = sim.perceive(p)
+    assert "votar" in obs.acoes and "p001" in str(esquema_decisao(obs.acoes))
+
+
+def test_banca_vazia_nao_oferece_vender_e_mercado_parado_e_fato_publico():
+    sim = make("muro", "fechados")
+    dona = next(q for q in sim.people.values() if sim.cenario.pontos.get(q.workplace, {}).get("dono") == q.pid)
+    dona.recursos["comida"], sim.cenario.pontos[dona.workplace]["estoque"] = 0.0, 0.0
+    acoes = sim.perceive(dona).acoes
+    assert "vender" not in acoes and "abastecer" in acoes
+    assert not any("portas fechadas" in f for f in sim.cenario.fatos_publicos())
+    sim.cenario.ultimo_trabalho.clear()
+    assert any("portas fechadas: " in f and "Mercearia Central" in f for f in sim.cenario.fatos_publicos())
+
+
+def test_relatorio_explica_respostas_com_defeito():
+    from genesis.brains.llm import LLMBrain
+    from genesis.metrics import respostas_com_defeito
+    from genesis.eventlog import EventLog
+
+    class Torto:
+        model = "torto"
+
+        def complete(self, system, prompt, seed, schema=None):
+            return '{"acao": "esperar", "texto": "cortado no me', 1, 384
+    log = EventLog()
+    cfg = Scenario(seed=2, cenario="sociedade", n_humans=2, ticks=1)
+    sim = Simulation(cfg, LLMBrain(Torto(), log, seed=2, every=1), log)
+    sim.step()
+    texto = "\n".join(respostas_com_defeito(log))
+    assert "perderam a vez" in texto and "384 tokens" in texto

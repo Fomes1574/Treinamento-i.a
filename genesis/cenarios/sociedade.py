@@ -34,6 +34,7 @@ from .urbano import ACOES_URBANO, AJUDA_URBANO, PARAMS_URBANO, Urbano, validar_u
 ACOES_SOCIEDADE = ACOES_NUCLEO + ("trabalhar", "comprar", "vender", "dar", "roubar", "forcar_porta",
                                   "projeto", "acao_livre") + ACOES_FISICA + ACOES_CONVIVIO + ACOES_URBANO
 # peças do árbitro que só fazem sentido com alguém identificado
+ALCANCE_NO_DIA = 12      # passos que alguém anda atrás de quem viu, em turnos de um dia ou mais
 COM_ALVO = ("atacar", "dar", "prender", "soltar", "punir", "expulsar", "confiscar", "casar")
 ABRIGO_PALAVRAS = ("abrigo", "bunker", "refúgio", "refugio", "subterr", "porão", "porao")
 
@@ -285,6 +286,9 @@ class Sociedade(Urbano, Convivio, Fisica, Cenario):
         if self.MUNDO_EXTRA:
             out.append(self.MUNDO_EXTRA)
         out.append(f"O preço de uma ração de comida no mercado anda por volta de {brl(self.preco_publico)}.")
+        parados = [b.name for b in self.mercados() if not self.mercado_aberto(b.bid)]
+        if parados:
+            out.append(f"Sem ninguém trabalhando e de portas fechadas: {' e '.join(parados)}.")
         out += self.fatos_urbanos()
         for j in self.projetos_publicos():
             out.append(f'Todos comentam o projeto {j["id"]} "{j["nome"]}" em {j["lugar"]} ({j["progresso"]}% feito).')
@@ -477,7 +481,7 @@ class Sociedade(Urbano, Convivio, Fisica, Cenario):
             tipo = p.lacos.get(pid, (None, 0.0))[0]
             lacos[ref] = {"tipo": tipo, "afeto": round(relacoes.afeto(self, p, q), 2), "adulto": q.age >= 18,
                           "casado": self.conjuge_de(q) is not None, "preso": pid in self.presos,
-                          "perto": self._perto(p, q), "alcance": sim.world.adjacent_open(p.pos, q.pos)}
+                          "perto": self._perto(p, q), "alcance": p.pos == q.pos or sim.world.adjacent_open(p.pos, q.pos)}
         obs.status["pessoas"] = lacos
         c = self.conjuge_conhecido(p)
         obs.status["casado"] = c is not None
@@ -507,11 +511,38 @@ class Sociedade(Urbano, Convivio, Fisica, Cenario):
                 if portas:
                     return self._ir_abrindo(p, it, portas)
             return self._ir_para(p, it)
+        if self.dias >= 1 and it.alvo and a in COM_ALVO + ("roubar", "comprar"):
+            self._chegar_ate(p, it.alvo, encostar=a == "atacar")
         fn = getattr(self, f"_a_{a}", None)
         return fn(p, it) if fn else None
 
     def depois_de_mover(self, p: Person, de, it) -> str:
         return self._viajar(p, de, p.pos, it.meio)
+
+    def _chegar_ate(self, p: Person, ref: str, encostar: bool) -> None:
+        """Num turno de um dia, dá para andar até alguém que se viu ali por perto. Paredes, portas e portões valem."""
+        sim, w = self.sim, self.sim.world
+        q = sim.resolve_target(p, ref)
+        if q is None or q.pid == p.pid or p.pid in self.presos:
+            return
+        chegou = (lambda c: w.adjacent_open(c, q.pos)) if encostar else (lambda c: w.dist(c, q.pos) <= 1)
+        if chegou(p.pos) or (not encostar and self._perto(p, q)):
+            return
+        if p.pos == q.pos:                               # no mesmo ponto: fica cara a cara, a um passo
+            x, y = p.pos
+            lado = next((c for c in ((x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+                         if w.passable(c) and w.building_of(c) is w.building_of(p.pos) and chegou(c)), None)
+            p.pos = lado or p.pos
+            return
+        abertos, pos = w.gates_open_for(p.pid), p.pos
+        for _ in range(ALCANCE_NO_DIA):
+            prox = w.next_step(pos, q.pos, abertos)
+            if prox is None or prox == pos:
+                return
+            pos = prox
+            if chegou(pos):
+                p.pos = pos
+                return
 
     def _portas_que_abre(self, p: Person, it) -> list:
         """Num turno de um dia ninguém fica preso atrás da própria porta: de dentro qualquer um abre; de fora, com a chave."""

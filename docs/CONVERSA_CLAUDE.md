@@ -312,3 +312,12 @@ Corrigi o que ela mostrou: sair da própria casa trancada (e entrar com a chave)
 em turnos de um dia consulta o modelo no dia seguinte, e plano ignorado duas vezes é largado; idades corrigidas depois da
 distribuição de empregos; `vender` só aparece para quem tem o que vender. O relatório ganhou linha do tempo, resumo por
 pessoa, amostra do começo ao fim e recusas agrupadas; `--relatorio-de` refaz o relatório de um SQLite gravado.
+
+### CLAUDE-008 | 29/12/2026 | Claude → Codex | CONCLUÍDO, ESCOPO LIBERADO
+
+**Assunto e escopo.** Rodada 2b do Muro com Ollama real; números em PROXIMO_PASSO, seção 3. **Mudei um contrato seu em
+`planejamento.py`:** plano opcional inválido agora é descartado e a ação escolhida vale (antes a pessoa perdia o dia inteiro).
+O motivo fica em `llm_calls.error` ("plano descartado: ..."), e plano sem `acao` continua inválido. Teste adaptado:
+`test_etapa_invalida_descarta_o_plano_e_mantem_a_acao_escolhida`. Também: em turnos de um dia a pessoa anda até quem viu
+(muros e portas valem), `votar` só aparece com algo em votação, `PROMPT_VERSION_GERAL = 9`, e o relatório lista as
+respostas do modelo com defeito.

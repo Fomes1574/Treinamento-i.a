@@ -21,7 +21,7 @@ from ..intent import EstadoAcao, Intent, intent_json_schema
 from ..perception import Observation, render
 from . import Persona
 from .mock import MockBrain
-from .planejamento import DecisaoLLM, INSTRUCAO_PLANO, Planejamento, esquema_decisao
+from .planejamento import INSTRUCAO_PLANO, Planejamento, esquema_decisao, motivo_curto
 
 # Permite agir como a pessoa agiria, para o bem ou para o mal, sem empurrar para lado nenhum.
 # Não diz o que sentir sobre a situação; só tira o "modo assistente" do caminho. Medido em genesis/bancada.py.
@@ -194,7 +194,7 @@ def make_client(spec: str):
 
 # ---------------------------------------------------------------- cérebro
 PROMPT_VERSION = 4          # surto
-PROMPT_VERSION_GERAL = 8    # demais cenários (7: vida urbana; 8: venda entre moradores e na própria banca)
+PROMPT_VERSION_GERAL = 9    # demais cenários (8: venda entre moradores e na própria banca; 9: votar só com algo em votação)
 REFLEXAO_VERSION = 1
 # O que a rotina (mock) pode fazer no lugar do modelo entre uma chamada e outra. Qualquer outro ato
 # (roubar, quebrar, dar, atacar, protestar...) é escolha da pessoa e por isso passa pelo modelo.
@@ -356,14 +356,10 @@ class LLMBrain:
         if text is None:
             text = ""  # resposta vazia é inválida, mas pode ser reproduzida pelo cache
         try:
-            decisao = DecisaoLLM.model_validate(extract_json(text))
-            intent = Intent.model_validate(decisao.model_dump(exclude={"plano"}))
-            if obs.acoes and intent.acao not in obs.acoes:
-                raise ValueError("ação fora deste mundo")
-            self.planejamento.validar(pid, decisao, intent, obs.acoes)
+            decisao, intent, error = self.planejamento.interpretar(pid, extract_json(text), obs.acoes)
             ok = True
         except (ValidationError, ValueError, json.JSONDecodeError, TypeError) as e:
-            intent, ok, error = None, False, f"{type(e).__name__}"[:300]
+            intent, ok, error = None, False, motivo_curto(e)
         self.log.log_llm(obs.tick, pid, key, self.model_tag, full_prompt, text, transport_ok=True, parsed_ok=ok,
                          from_cache=from_cache, error=error, params=params, latency_ms=latency,
                          in_tok=in_tok, out_tok=out_tok)
