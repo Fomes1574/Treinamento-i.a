@@ -170,6 +170,7 @@ def report_sociedade(log: EventLog, s: dict) -> str:
     lines += ["", f"Ações rejeitadas pelo motor: {s['rejeitadas']}", f"Origem das decisões: {s['origem_decisoes']}"]
     if s["llm"]["chamadas"]:
         lines.append(f"Chamadas ao LLM: {s['llm']}")
+    lines += linha_do_tempo(log) + por_pessoa(log)
     lines += amostra_llm(log)
     return "\n".join(lines)
 
@@ -191,10 +192,60 @@ def amostra_llm(log: EventLog, k: int = 40) -> list[str]:
         pens = f' — pensou: "{it["pensamento"]}"' if it.get("pensamento") else ""
         return (f"- t{e['tick']} {names.get(e['actor'], e['actor'])} [{e['payload'].get('origem')}]: "
                 f"{it.get('acao')}({extra}) → {res}{pens}")
-    out = ["", f"## Decisões do LLM (amostra de {min(k, len(llm))} de {len(llm)})", ""]
-    out += [linha(e) for e in llm[:k]] or ["- nenhuma"]
-    out += ["", f"## Ações rejeitadas pelo motor ({len(rej)})", ""]
-    out += [linha(e) for e in rej[:k]] or ["- nenhuma"]
+    # espalhada do começo ao fim: as primeiras decisões sozinhas não mostram a crise
+    amostra = llm if len(llm) <= k else [llm[i * (len(llm) - 1) // (k - 1)] for i in range(k)]
+    out = ["", f"## Decisões do LLM (amostra de {len(amostra)} de {len(llm)}, do começo ao fim)", ""]
+    out += [linha(e) for e in amostra] or ["- nenhuma"]
+    grupos: dict[tuple, list] = {}
+    for e in rej:
+        grupos.setdefault((e["actor"], e["payload"].get("origem"), e["type"], e.get("reason")), []).append(e)
+    out += ["", f"## Ações rejeitadas pelo motor ({len(rej)}, agrupadas)", ""]
+    for g in sorted(grupos.values(), key=lambda g: (-len(g), g[0]["seq"]))[:k]:
+        turnos = f" ({len(g)} vezes, até t{g[-1]['tick']})" if len(g) > 1 else ""
+        out.append(linha(g[0]) + turnos)
+    return out if rej else out + ["- nenhuma"]
+
+
+MARCANTES = ("dar", "roubar", "atacar", "propor_regra", "danificar", "forcar_porta", "acao_livre", "projeto", "casar", "separar",
+             "prender", "soltar", "punir", "expulsar", "confiscar", "arremessar", "trancar_porta", "abrir_comercio",
+             "procurar_emprego", "pedir_demissao", "tomar_poder", "decretar", "esconder")
+
+
+def linha_do_tempo(log: EventLog, k: int = 80) -> list[str]:
+    """Mortes e atos marcantes, em ordem. Só o que está no registro."""
+    names = dict(log.db.execute("SELECT pid, name FROM people WHERE run_id=?", (log.run_id,)).fetchall())
+    nome = lambda pid: names.get(pid, pid)  # noqa: E731
+    mortes, atos = [], []
+    for e in log.events():
+        pay = e["payload"]
+        if e["type"] == "morte":
+            mortes.append((e["seq"], f"- t{e['tick']} **{nome(pay.get('vitima'))} morreu** ({pay.get('causa')})"))
+        elif e["type"] == "morte_crianca":
+            mortes.append((e["seq"], f"- t{e['tick']} **{pay.get('nome')} morreu** (criança, com {nome(e['actor'])})"))
+        elif e["status"] == "accepted" and isinstance(pay.get("intencao"), dict) \
+                and (e["type"] in MARCANTES or (e["type"] == "comprar" and pay["intencao"].get("alvo") and pay.get("de"))):
+            it = pay["intencao"]
+            extra = ", ".join(str(it[c]) for c in ("alvo", "destino", "item", "quantidade", "texto") if it.get(c) not in (None, ""))
+            atos.append((e["seq"], f"- t{e['tick']} {nome(e['actor'])}: {e['type']}({extra})"))
+    corte = atos if len(atos) <= k else [atos[i * (len(atos) - 1) // (k - 1)] for i in range(k)]
+    titulo = f"## Linha do tempo (mortes e atos marcantes{'' if corte is atos else f'; {k} de {len(atos)} atos'})"
+    return ["", titulo, ""] + ([t for _, t in sorted(mortes + corte)] or ["- nada marcante"])
+
+
+def por_pessoa(log: EventLog, k: int = 40) -> list[str]:
+    """O que cada um fez, contando só ações aceitas."""
+    pessoas = log.db.execute("SELECT pid, name, age, job FROM people WHERE run_id=? ORDER BY pid", (log.run_id,)).fetchall()
+    feitos: dict[str, Counter] = {}
+    morreu = {}
+    for e in log.events():
+        if e["type"] == "morte":
+            morreu[e["payload"].get("vitima")] = f"morreu em t{e['tick']} ({e['payload'].get('causa')})"
+        elif e["status"] == "accepted" and "intencao" in e["payload"]:
+            feitos.setdefault(e["actor"], Counter())[e["type"]] += 1
+    out = ["", "## Cada pessoa", ""]
+    for pid, nome, idade, job in pessoas[:k]:
+        acoes = ", ".join(f"{a} {n}" for a, n in feitos.get(pid, Counter()).most_common())
+        out.append(f"- **{nome}** ({idade} anos, {job}), {morreu.get(pid, 'terminou vivo(a)')}: {acoes or 'nenhuma ação'}")
     return out
 
 

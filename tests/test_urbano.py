@@ -416,3 +416,50 @@ def test_comprar_citando_um_lugar_que_nao_vende_vai_a_loja():
     p.recursos.update(comida=0.0, dinheiro=500.0)
     ok, texto, dados = faz(sim, p, acao="comprar", destino="Prefeitura", item="comida", quantidade=2)
     assert ok, texto
+
+
+def test_ninguem_fica_preso_atras_da_propria_porta():
+    sim = make("muro", "fechados", humans=12)
+    p = next(q for q in sim.people.values() if q.distrito == "centro" and q.workplace and sim.world.districts[q.workplace] == "centro")
+    casa, trab = sim.world.buildings[p.home], sim.world.buildings[p.workplace]
+    p.pos, casa.locked = casa.interior()[0], True
+    ok, texto, _ = faz(sim, p, acao="ir_para", destino=trab.name)
+    assert ok, texto
+    assert sim.world.building_of(p.pos) is not casa and casa.locked            # trancou ao sair
+    ok, texto, _ = faz(sim, p, acao="ir_para", destino=casa.name)
+    assert ok and sim.world.building_of(p.pos) is casa and casa.locked         # entrou com a chave
+
+
+def test_porta_trancada_ainda_barra_quem_nao_tem_a_chave():
+    sim = make("cidade")
+    p = adulto(sim)
+    outra = next(b for b in sim.world.buildings.values() if b.kind == "casa" and p.pid not in b.key_holders)
+    p.pos, outra.locked = outra.outside_door(), True
+    assert not faz(sim, p, acao="ir_para", destino=outra.name)[0] and outra.locked
+
+
+@pytest.mark.parametrize("seed", range(1, 9))
+def test_nenhuma_crianca_comeca_com_emprego_de_adulto(seed):
+    for humans in (4, 12):
+        sim = make("muro", "fechados", seed=seed, humans=humans)
+        assert all(q.age >= 18 for q in sim.people.values() if q.job != "estudante")
+
+
+def test_quem_nao_tem_comida_nao_recebe_a_opcao_de_vender():
+    sim = make("muro", "fechados")
+    p = next(q for q in sim.people.values() if q.workplace not in sim.cenario.pontos)
+    p.recursos["comida"] = 0.0
+    assert "vender" not in sim.perceive(p).acoes
+    p.recursos["comida"] = 3.0
+    assert "vender" in sim.perceive(p).acoes
+
+
+def test_relatorio_mostra_mortes_pessoas_e_pode_ser_refeito_do_arquivo(tmp_path, capsys):
+    from genesis.run import main
+    db, md = tmp_path / "a.sqlite", tmp_path / "a.md"
+    main(["--cenario", "muro", "--variante", "fechados_sem_feira", "--humans", "8", "--ticks", "60", "--seed", "2", "--db", str(db)])
+    primeiro, antes = capsys.readouterr().out, db.read_bytes()
+    run_id = primeiro.splitlines()[0].removeprefix("# Execução ")
+    main(["--db", str(db), "--relatorio-de", run_id, "--report", str(md)])
+    assert md.read_text(encoding="utf-8").strip() == primeiro.strip() and db.read_bytes() == antes
+    assert "morreu**" in primeiro and "## Cada pessoa" in primeiro

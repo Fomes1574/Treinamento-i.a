@@ -273,9 +273,11 @@ class LLMBrain:
         if (self.origin.get(pid) in ("falha_transporte", "falha_parse", "aguardando_llm")
                 and ultima_chamada is not None and t > ultima_chamada):
             return True     # a decisão falhou: tenta de novo no turno seguinte, em vez de esperar dias parado
+        plano = self.planejamento.planos.get(pid)
+        if plano and plano.pausa is not None and obs.turnos_por_dia <= 1 and ultima_chamada != t:
+            return True     # turno de um dia ou mais: esperar o intervalo faria a pessoa perder dias inteiros parada
         if ultima_chamada is not None and t - ultima_chamada < self.min_gap:
             return False
-        plano = self.planejamento.planos.get(pid)
         if plano and plano.pausa is not None:
             return True
         offset = zlib.crc32(pid.encode()) % self.every

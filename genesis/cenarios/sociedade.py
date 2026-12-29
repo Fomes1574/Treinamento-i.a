@@ -247,8 +247,6 @@ class Sociedade(Urbano, Convivio, Fisica, Cenario):
     def pos_povoar(self, r) -> None:
         sim = self.sim
         people = sorted(self.vivos(), key=lambda q: q.pid)
-        if self.p.get("ciclo_de_vida"):
-            CicloVida.corrigir_idades(sim, people)
         by_name = {b.name: b for b in sim.world.buildings.values()}
         # cada mercado precisa de ao menos uma pessoa empregada nele (senão fecha por acaso do sorteio)
         needed = [m for m in self.MERCADOS if m in by_name]
@@ -261,6 +259,8 @@ class Sociedade(Urbano, Convivio, Fisica, Cenario):
                 sim.world.buildings[q.workplace].key_holders.discard(q.pid)
             q.job, q.workplace = jobs_for.get(mname, "comerciante"), by_name[mname].bid
             by_name[mname].key_holders.add(q.pid)
+        if self.p.get("ciclo_de_vida"):              # depois dos empregos: quem recebeu um tem idade para ele
+            CicloVida.corrigir_idades(sim, people)
         for q in people:
             q.recursos = {"comida": float(self.p["comida_inicial"]), "dinheiro": float(self.p["dinheiro_inicial"])}
             q.distrito = sim.world.districts.get(q.home)
@@ -502,12 +502,47 @@ class Sociedade(Urbano, Convivio, Fisica, Cenario):
         if barrado is not None:
             return barrado
         if a == "ir_para":
+            if not getattr(self, "_abrindo", False):
+                portas = self._portas_que_abre(p, it)
+                if portas:
+                    return self._ir_abrindo(p, it, portas)
             return self._ir_para(p, it)
         fn = getattr(self, f"_a_{a}", None)
         return fn(p, it) if fn else None
 
     def depois_de_mover(self, p: Person, de, it) -> str:
         return self._viajar(p, de, p.pos, it.meio)
+
+    def _portas_que_abre(self, p: Person, it) -> list:
+        """Num turno de um dia ninguém fica preso atrás da própria porta: de dentro qualquer um abre; de fora, com a chave."""
+        w, here = self.sim.world, self._here(p)
+        dest = self.sim.resolve_place(it.destino)
+        if dest is None or (here is not None and here.bid == dest):
+            return []
+        portas = [here] if here is not None and here.door_closed() else []
+        b = w.buildings.get(dest)
+        if b is not None and b.door_closed() and not b.barricades and p.pid in b.key_holders:
+            portas.append(b)
+        return portas
+
+    def _ir_abrindo(self, p: Person, it, portas: list):
+        sim, w, here = self.sim, self.sim.world, self._here(p)
+        antes = [(b, b.locked, b.barricades, b.door_hp) for b in portas]
+        for b in portas:
+            b.locked, b.barricades = False, 0
+        self._abrindo = True
+        try:
+            res = sim.apply(p, it)
+        finally:
+            self._abrindo = False
+            agora = w.building_of(p.pos)
+            for b, trancada, moveis, hp in antes:
+                if b is here and agora is not b:                 # saiu: tranca de novo se tem a chave; os móveis ficam fora do caminho
+                    if p.pid in b.key_holders and p.pos != b.door:
+                        b.locked, b.door_hp = True, min(hp, sim.cfg.door_hp)
+                elif p.pos != b.door:
+                    b.locked, b.barricades, b.door_hp = trancada, moveis, hp
+        return res
 
     def _ir_para(self, p: Person, it):
         """ir_para "muro" / "buraco no muro"; e, para os outros destinos, a rota só usa os buracos que a

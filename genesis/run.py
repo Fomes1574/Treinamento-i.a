@@ -17,6 +17,7 @@ import sqlite3
 import sys
 from contextlib import closing
 from pathlib import Path
+from types import SimpleNamespace
 
 from . import checkpoint
 from .brains.llm import LLMBrain, ReplayClient, make_client
@@ -128,6 +129,23 @@ def reproduzir(args) -> None:
         raise ValueError(f"Falha ao reproduzir {run_id}: {exc}") from exc
 
 
+def relatorio_gravado(args) -> None:
+    """Refaz o relatório de uma execução já gravada, sem rodar nada e sem alterar o arquivo."""
+    path = Path(args.db).resolve()
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as source:
+        source.execute("PRAGMA trusted_schema=OFF")
+        log = EventLog()
+        log.db.close()
+        log.db, log.run_id = source, args.relatorio_de
+        try:
+            if source.execute("SELECT 1 FROM runs WHERE run_id=?", (args.relatorio_de,)).fetchone() is None:
+                ids = ", ".join(r[0] for r in source.execute("SELECT run_id FROM runs"))
+                raise ValueError(f"Execução não encontrada. Neste arquivo há: {ids}")
+            relatar(args, SimpleNamespace(log=log))
+        except sqlite3.Error as exc:
+            raise ValueError(f"Falha ao ler {args.db}: {exc}") from exc
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description="Genesis: universos sociais simulados")
     ap.add_argument("--listar", action="store_true", help="lista cenários, variantes e parâmetros")
@@ -147,6 +165,7 @@ def main(argv=None) -> None:
     modo.add_argument("--retomar", metavar="CHECKPOINT", help="continuar uma execução com mock a partir de um checkpoint")
     modo.add_argument("--replay-de", metavar="ID", help="reproduzir uma execução LLM do SQLite fornecido em --db")
     ap.add_argument("--checkpoint", metavar="ARQUIVO", help="novo SQLite para guardar a execução pausada")
+    ap.add_argument("--relatorio-de", default=None, metavar="RUN_ID", help="refaz o relatório de uma execução gravada em --db, sem rodar de novo")
     ap.add_argument("--report", default=None, help="salvar o relatório em Markdown")
     ap.add_argument("--quieto", action="store_true", help="não mostrar progresso")
     ap.add_argument("--sem-enquadramento", action="store_true",
@@ -161,6 +180,13 @@ def main(argv=None) -> None:
     if (args.pausar_no_turno is None) != (args.checkpoint is None):
         ap.error("--pausar-no-turno e --checkpoint devem ser usados juntos")
     opts = ("cenario", "variante", "condition", "param", "seed", "humans", "ticks", "brain")
+    if args.relatorio_de:
+        if args.replay_de or args.retomar:
+            ap.error("--relatorio-de não combina com --replay-de nem --retomar")
+        if not args.db or not Path(args.db).is_file():
+            ap.error("--relatorio-de exige um arquivo SQLite existente em --db")
+        if args.report and Path(args.report).exists() and Path(args.report).samefile(args.db):
+            ap.error("--report deve apontar para outro arquivo")
     if args.replay_de:
         if not args.db or not Path(args.db).is_file():
             ap.error("--replay-de exige um arquivo SQLite existente em --db")
@@ -180,6 +206,9 @@ def main(argv=None) -> None:
         if Path(args.checkpoint).exists() or (args.db and Path(args.checkpoint).resolve() == Path(args.db).resolve()):
             ap.error("--checkpoint precisa apontar para um arquivo novo, separado de --db")
     try:
+        if args.relatorio_de:
+            relatorio_gravado(args)
+            return
         if args.replay_de:
             reproduzir(args)
             return

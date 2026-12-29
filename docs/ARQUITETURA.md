@@ -358,13 +358,13 @@ o dia comum e as crises. Detalhes em [`PLANO_FIDELIDADE.md`](PLANO_FIDELIDADE.md
 | Arquivo | Testes | O que garante |
 |---|---|---|
 | `test_cenarios.py` | 40 | Todos os cenários rodam e são determinísticos; conservação da comida; portões; meteoro; JSON; nada proibido nos prompts |
-| `test_urbano.py` | 52 | Cada sistema urbano, 20 combinações sorteadas com intenções absurdas, valores impossíveis recusados, água e trânsito perto dos dados, herança, eleição, árbitro, cidades gêmeas |
+| `test_urbano.py` | 64 | Cada sistema urbano, 20 combinações sorteadas com intenções absurdas, valores impossíveis recusados, água e trânsito perto dos dados, herança, eleição, árbitro, cidades gêmeas |
 | `test_vida.py` | 22 | Idades e teto, velhice, aposentadoria e primeiro emprego, criança que cresce, nascimentos só quando os dois querem, casal idoso ou do mesmo sexo sem filhos, teto de filhos, relações que mudam, notícia pela fala, ferimentos, prender, fugir, soltar, confiscar, expulsar, punir, casar e separar, reações variadas, conservação da comida, sem vazar morte não vista |
 | `test_psique.py` | 22 | Traços, retratos, família, cuidado, perda por percepção física, fala como relato, órfãos, reflexão e liberdade de escolha |
 | `test_contrato_servidor.py` | 22 | Contrato do Studio, requisições concorrentes, isolamento e ciclo de vida das sessões |
 | `test_invariantes.py` | 16 | Leis do surto: mortos não agem, registro append-only, determinismo, sem vazamento |
 | `test_fisica.py` | 33 | Física, livre-arbítrio, triagem de ações livres, alvos e registro de tentativa e efeito |
-| `test_planejamento.py` | 10 | Etapas escolhidas, chegada, trabalho, obstáculos, falha de LLM, revisão, orçamento e cache |
+| `test_planejamento.py` | 11 | Etapas escolhidas, chegada, trabalho, obstáculos, falha de LLM, revisão, orçamento e cache |
 | `test_checkpoint.py` | 14 | Retomada fiel ao estado interno, registro e snapshots, inclusive em processos distintos |
 | `test_replay_llm.py` | 7 | CLI sem chamadas ao modelo, cache isolado por execução, eventos, vínculos causais, snapshots e erros de reprodução |
 | `test_correcoes.py` | 16 | run_id único, falhas de transporte e de resposta, pausa e recuperação da LLM, alvo ambíguo, quórum, snapshots, cenário inválido |

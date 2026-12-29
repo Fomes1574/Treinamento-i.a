@@ -26,6 +26,7 @@ python -m genesis.run --listar                                   # cenários dis
 python -m genesis.run --cenario meteoro --variante sem_aviso      # uma execução
 python -m genesis.lote --cenarios escassez,muro --sementes 10    # muitas execuções
 python -m genesis.comparar --cenario agua                        # cidades gêmeas: 10 com e 10 sem a mudança
+python -m genesis.run --db saida/X.sqlite --relatorio-de ID       # refaz o relatório de uma execução gravada
 python -m genesis.referencias                                    # de onde vem cada número
 python -m genesis.run --cenario muro --variante fechados --brain ollama:qwen3.5:4b --humans 12 --ticks 60   # com IA local
 python -m genesis.bancada --modelos ollama:qwen3.5:4b --repeticoes 3                                       # fidelidade

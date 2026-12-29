@@ -51,6 +51,13 @@ No PC do usuário (RTX 5060 8 GB, Ollama, `qwen3.5:4b`), cenário `muro`, varian
 | Teste curto: 12 habitantes, 10 dias | 17 chamadas, 17 JSON válidos, 4,1 s por chamada em média |
 | Rodada completa: 12 habitantes, 60 dias | 194 chamadas, 194 JSON válidos (100%), 1,8 s em média; 61 ações recusadas pelo motor (26 por erro de digitação em "Mercaria Central"); 8 mortes por fome |
 | Fase 1 no commit `5c1418f` (29/12/2026): 8 habitantes, 20 dias, semente 2, árbitro LLM | 4,9 min; 65 chamadas, 64 JSON válidos, 4,5 s em média; 12 ações recusadas (7 `vender`); nenhuma morte, roubo, doação ou proposta; replay verificado (`5ff07e42...`) |
+| Fase 2 no commit `174ee26` (29/12/2026): 12 habitantes, 60 dias, semente 2, árbitro LLM | 11,6 min; 375 chamadas, 366 JSON válidos, 1,85 s em média; 104 ações recusadas; 4 adultos e 3 crianças mortos de fome; 2 doações, 1 regra por decreto, nenhum roubo, ataque ou dano ao muro; replay verificado (`b53e5180...`) |
+
+**O que a Fase 2 mostrou:** falhas do motor distorceram o resultado e foram corrigidas. João ficou preso atrás da própria
+porta por semanas; em 85 turnos alguém ficou parado porque um plano tinha sido interrompido; um menino de 9 anos tinha emprego de adulto;
+quem não tinha comida seguia tentando vendê-la. A Fase 2 precisa ser repetida antes de qualquer conclusão sobre
+fidelidade. A passividade diante da fome (nenhum roubo, nenhum ataque ao muro) pode vir do modelo; a comparação com um
+modelo sem filtro está na seção da bancada.
 
 **O que a Fase 1 mostrou:** motor, gravação e replay funcionam com modelo real. As 7 vendas recusadas eram falha do
 motor: a periferia não tinha onde vender e o feirante não vendia na própria banca (corrigido). Limites do modelo de 4B

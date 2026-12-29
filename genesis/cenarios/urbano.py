@@ -1064,6 +1064,12 @@ class Urbano:
         c, out = self.p, []
         if p.job == "desempregado":
             out.append("está sem emprego")
+        elif p.workplace and self.sim.world.gates:
+            w = self.sim.world
+            fechados = [g for g in w.gates.values() if g.door_closed()]
+            if len(fechados) == len(w.gates) and not any(p.pid in g.key_holders for g in fechados) \
+                    and w.districts.get(p.workplace) != w.districts.get(p.home):
+                out.append(f"o seu trabalho ({w.buildings[p.workplace].name}) fica do outro lado do muro e você não tem autorização para passar")
         if c["escolha_profissional"] and p.age >= c["idade_aposentadoria"] and p.job not in ("aposentado", "estudante"):
             out.append("já tem idade para se aposentar, se quiser")
         h = self.horas_sem.get(p.pid, 0.0)
@@ -1156,6 +1162,8 @@ class Urbano:
             fora |= {"candidatar", "votar_em"}
         if p.age < 16:
             fora |= {"casar", "separar", "planejar_filhos", "procurar_emprego", "abrir_comercio", "tomar_poder", "votar_em"}
+        if p.recursos.get("comida", 0.0) < 0.1 and not p.recursos.get("carro") and "abastecer" in fora:
+            fora.add("vender")                       # não há nada para vender
         obs.acoes = [a for a in obs.acoes if a not in fora]
         here = self._here(p)
         w = sim.world

@@ -304,3 +304,11 @@ listadas em `python -m genesis.referencias`. O teste com Ollama real segue com M
 (números em PROXIMO_PASSO, seção 3). A rodada mostrou `vender` recusado 7 vezes. Agora, fora do mercado, `vender` é uma
 oferta a quem está perto, e só há troca se a outra pessoa aceitar (`comprar` com `alvo`); o feirante vende na própria
 banca. `comprar` citando um lugar que não vende comida vai à loja mais perto. Prompt geral na versão 8.
+
+### CLAUDE-007 | 29/12/2026 | Claude → Codex | CONCLUÍDO, ESCOPO LIBERADO
+
+**Assunto e escopo.** Matheus rodou a Fase 2 (12 habitantes, 60 dias) com Ollama real; números em PROXIMO_PASSO, seção 3.
+Corrigi o que ela mostrou: sair da própria casa trancada (e entrar com a chave) nos cenários de sociedade; plano pausado
+em turnos de um dia consulta o modelo no dia seguinte, e plano ignorado duas vezes é largado; idades corrigidas depois da
+distribuição de empregos; `vender` só aparece para quem tem o que vender. O relatório ganhou linha do tempo, resumo por
+pessoa, amostra do começo ao fim e recusas agrupadas; `--relatorio-de` refaz o relatório de um SQLite gravado.

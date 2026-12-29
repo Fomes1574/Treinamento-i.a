@@ -204,3 +204,16 @@ def test_etapa_invalida_rejeita_o_plano_antes_da_primeira_acao(etapa):
     unica, = decisoes(sim, p)
     assert unica["payload"]["origem"] == "falha_parse"
     assert not sim.log.events("plano")
+
+
+def test_plano_parado_nao_faz_a_pessoa_perder_dias_e_e_largado_se_ignorado():
+    cliente = Cliente(
+        plano("mover", [{"acao": "esperar"}], direcao="N"),
+        {"acao": "esperar"}, {"acao": "esperar"}, {"acao": "esperar"},
+    )
+    sim, p = simulacao(cliente, cenario="sociedade", min_gap=2)
+    p.pos = (1, 0)
+    sim.run(4)
+    origens = [e["payload"]["origem"] for e in decisoes(sim, p)]
+    assert "plano_pausado" not in origens
+    assert estados(sim)[:3] == ["iniciado", "pausado", "abandonado"]

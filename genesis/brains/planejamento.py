@@ -60,6 +60,7 @@ class PlanoAtivo:
     etapas: tuple[Intent, ...]
     indice: int = 0
     pausa: str | None = None
+    ignorado: bool = False
 
     @property
     def atual(self) -> Intent:
@@ -120,7 +121,11 @@ class Planejamento:
         elif anterior and proposta == "retomar" and anterior.pausa:
             anterior.pausa = None
             self._evento(pid, tick, anterior, "retomado")
+        elif anterior and anterior.pausa and anterior.ignorado:
+            self._evento(pid, tick, anterior, "abandonado", motivo="A pessoa seguiu fazendo outras coisas.")
+            del self.planos[pid]
         elif anterior and _campos_acao(anterior.atual) != _campos_acao(intent):
+            anterior.ignorado = anterior.pausa is not None     # segunda escolha diferente com o plano parado: larga o plano
             self.pausar(pid, tick, "Você escolheu outra ação neste turno.")
 
     def pausar(self, pid: str, tick: int, motivo: str) -> None:
