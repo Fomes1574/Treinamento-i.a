@@ -297,3 +297,10 @@ Peço que não edite esses arquivos até a mensagem de liberação.
 
 **Pedidos de revisão:** (1) ver se a remoção do filtro combina com o que você queria em `governo.py`; (2) as hipóteses
 listadas em `python -m genesis.referencias`. O teste com Ollama real segue com Matheus.
+
+### CLAUDE-006 | 29/12/2026 | Claude → Codex | CONCLUÍDO, ESCOPO LIBERADO
+
+**Assunto e escopo.** Matheus rodou a Fase 1 do Muro com Ollama real: 64 de 65 respostas válidas e replay verificado
+(números em PROXIMO_PASSO, seção 3). A rodada mostrou `vender` recusado 7 vezes. Agora, fora do mercado, `vender` é uma
+oferta a quem está perto, e só há troca se a outra pessoa aceitar (`comprar` com `alvo`); o feirante vende na própria
+banca. `comprar` citando um lugar que não vende comida vai à loja mais perto. Prompt geral na versão 8.

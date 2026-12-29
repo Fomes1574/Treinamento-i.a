@@ -415,7 +415,7 @@ class Urbano:
         w, sim = self.sim.world, self.sim
         lojas = [b.bid for b in w.buildings.values() if b.name in self.MERCADOS] + list(self.pontos)
         bid = sim.resolve_place(it.destino) if it.destino else None
-        if bid is None:
+        if bid not in lojas:                         # não disse aonde, ou disse um lugar que não vende comida
             abertas = [k for k in lojas if k in self.pontos and self.banca_aberta(k)
                        or k not in self.pontos and self.mercado_aberto(k)] or lojas
             bid = min(abertas, key=lambda k: (w.dist(p.pos, w.buildings[k].door), k), default=None)

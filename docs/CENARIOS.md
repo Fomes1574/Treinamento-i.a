@@ -80,6 +80,7 @@ são próprios, então ligar um sistema não embaralha os outros. `python -m gen
 | Sistema | Liga com | O que acontece |
 |---|---|---|
 | Comércio pequeno | `comercio_local` | Moradores têm feira ou vendinha com dinheiro e estoque próprios. Compram de pequenos produtores (`fornecimento_local_dia`; o preço sobe quando falta e a seca reduz). O dinheiro da venda fica com o dono. Sem dinheiro ou mercadoria, a banca fecha. Pode ser roubada |
+| Venda entre moradores | sempre (cenários de sociedade) | Fora do mercado, `vender` é uma oferta a quem está perto; a comida só muda de mãos se a pessoa aceitar com `comprar` e `alvo`. Quem tem banca vende nela |
 | Água | `agua` | Reservatório, chuva, perdas nos canos, consumo por hábito e preço, conta mensal, racionamento. Abaixo de 50 L por dia adoece mais; perto de zero, sede. Projeto com "poço" ou "cisterna" no nome ajuda |
 | Comunicação | `comunicacao` | `internet` (mensagem e publicação), `radio` (todos ouvem anúncios) ou `mural` (só sabe quem entra num prédio público) |
 | Transporte | `transporte` | A pé, ônibus ou carro: custo, tempo, engarrafamento, acidente, atropelamento |

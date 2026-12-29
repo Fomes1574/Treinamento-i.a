@@ -13,6 +13,7 @@ from genesis.cenarios.urbano import ACOES_URBANO, AJUDA_URBANO, PARAMS_URBANO
 from genesis.config import Scenario
 from genesis.engine import Simulation
 from genesis.intent import Intent
+from genesis.perception import render
 from genesis.referencias import REFERENCIAS
 
 
@@ -352,3 +353,66 @@ def test_cidade_comum_gasta_perto_da_media_real_de_agua():
     sim = make("cidade", humans=24, ticks=120, seed=1)
     sim.advance(120)
     assert 130 < sim.cenario.indicadores()["agua_litros_pessoa"] < 190
+
+
+def _par(sim):
+    a, b = adulto(sim, 0), adulto(sim, 1)
+    casa = sim.world.buildings[a.home].interior()
+    a.pos, b.pos = casa[0], casa[1]
+    for q in (a, b):
+        if q.workplace in sim.cenario.pontos:
+            sim.cenario.pontos.pop(q.workplace)
+    a.known.add(b.pid), b.known.add(a.pid)
+    return a, b
+
+
+def test_vender_a_vizinho_so_acontece_se_ele_aceitar():
+    sim = make("muro", "fechados")
+    a, b = _par(sim)
+    a.recursos.update(comida=5.0, dinheiro=0.0)
+    b.recursos.update(comida=0.0, dinheiro=100.0)
+    ok, texto, dados = faz(sim, a, acao="vender", item="comida", quantidade=2)
+    assert ok and dados["oferta"] == 2 and a.recursos["comida"] == 5.0 and b.recursos["dinheiro"] == 100.0
+    obs = sim.perceive(b)
+    assert [o["de"] for o in obs.status["ofertas"]] == [a.name]
+    assert "oferece 2.0 rações" in render(obs, "")
+    ok, texto, dados = faz(sim, b, acao="comprar", alvo=a.name, item="comida", quantidade=2)
+    assert ok, texto
+    assert (a.recursos["comida"], b.recursos["comida"]) == (3.0, 2.0)
+    assert a.recursos["dinheiro"] + b.recursos["dinheiro"] == pytest.approx(100.0) and a.recursos["dinheiro"] > 0
+    assert not sim.cenario.ofertas
+
+
+def test_oferta_caduca_e_nao_vende_o_que_a_pessoa_ja_nao_tem():
+    sim = make("muro", "fechados")
+    a, b = _par(sim)
+    a.recursos["comida"], b.recursos["dinheiro"] = 2.0, 100.0
+    assert faz(sim, a, acao="vender", quantidade=2)[0]
+    a.recursos["comida"] = 0.0
+    assert sim.perceive(b).status["ofertas"] == []
+    assert not faz(sim, b, acao="comprar", alvo=a.name, quantidade=2)[0]
+    a.recursos["comida"] = 2.0
+    sim.tick += 10
+    assert sim.perceive(b).status["ofertas"] == []
+
+
+def test_feirante_vende_na_propria_banca_e_sabe_quando_esta_vazia():
+    sim = make("muro", "fechados")
+    c = sim.cenario
+    bid, banca = next(iter(c.pontos.items()))
+    dono = sim.people[banca["dono"]]
+    dono.pos = sim.world.buildings[bid].interior()[0]
+    banca["estoque"], dono.recursos["comida"] = 0.0, 6.0
+    ok, texto, dados = faz(sim, dono, acao="vender", item="comida", quantidade=5)
+    assert ok and dados["pos_a_venda"] == 5 and banca["estoque"] == 5 and dono.recursos["comida"] == 1.0
+    banca["estoque"], dono.recursos["comida"] = 0.0, 0.0
+    ok, texto, _ = faz(sim, dono, acao="vender", item="comida", quantidade=5)
+    assert not ok and "abastecer" in texto
+
+
+def test_comprar_citando_um_lugar_que_nao_vende_vai_a_loja():
+    sim = make("cidade")
+    p = adulto(sim)
+    p.recursos.update(comida=0.0, dinheiro=500.0)
+    ok, texto, dados = faz(sim, p, acao="comprar", destino="Prefeitura", item="comida", quantidade=2)
+    assert ok, texto

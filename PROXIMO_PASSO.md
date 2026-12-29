@@ -50,6 +50,12 @@ No PC do usuário (RTX 5060 8 GB, Ollama, `qwen3.5:4b`), cenário `muro`, varian
 |---|---|
 | Teste curto: 12 habitantes, 10 dias | 17 chamadas, 17 JSON válidos, 4,1 s por chamada em média |
 | Rodada completa: 12 habitantes, 60 dias | 194 chamadas, 194 JSON válidos (100%), 1,8 s em média; 61 ações recusadas pelo motor (26 por erro de digitação em "Mercaria Central"); 8 mortes por fome |
+| Fase 1 no commit `5c1418f` (29/12/2026): 8 habitantes, 20 dias, semente 2, árbitro LLM | 4,9 min; 65 chamadas, 64 JSON válidos, 4,5 s em média; 12 ações recusadas (7 `vender`); nenhuma morte, roubo, doação ou proposta; replay verificado (`5ff07e42...`) |
+
+**O que a Fase 1 mostrou:** motor, gravação e replay funcionam com modelo real. As 7 vendas recusadas eram falha do
+motor: a periferia não tinha onde vender e o feirante não vendia na própria banca (corrigido). Limites do modelo de 4B
+observados: repetiu frase ouvida de outra pessoa e confundiu quem precisa de ajuda. Vinte dias são poucos para julgar a
+fidelidade; falta a rodada de 12 habitantes e 60 dias. O replay da Fase 1 só confere no commit em que ela rodou.
 
 **O que a rodada mostrou:** moradores da periferia passando fome **defenderam o muro**, com frases como "deixa a
 cidade aberta para criminosos". Ninguém propôs saquear e ninguém matou por comida; quase todos morreram

@@ -168,6 +168,7 @@ class Sociedade(Urbano, Convivio, Fisica, Cenario):
                            "nascimentos": 0, "feridos": 0}
         self.morte_em: dict[str, int] = {}
         self.obitos_percebidos: set[tuple[str, str]] = set()
+        self.ofertas: dict[str, dict] = {}            # comida oferecida a quem está perto: só muda de mãos se alguém aceitar
         self._init_fisica()
         self._init_convivio()
         self._init_urbano()
@@ -338,7 +339,7 @@ class Sociedade(Urbano, Convivio, Fisica, Cenario):
                 self._perceber_morte_crianca(p, d, presenciou=False)
         c, d = p.recursos.get("comida", 0.0), p.recursos.get("dinheiro", 0.0)
         dias = c / max(self.p["consumo_dia"], 1e-9)
-        out = [f"você tem {c:.1f} rações de comida (dá para {dias:.0f} dias) e {brl(d)}"]
+        out = [f"você tem {c:.1f} rações de comida (dá para {dias:.0f} dias; você come disso todo dia, sem precisar agir) e {brl(d)}"]
         if p.fome:
             sens = ("o estômago ronca o tempo todo" if p.fome <= 2 else "dor de estômago e tontura" if p.fome <= 5
                     else "as mãos tremem e você mal consegue pensar direito")
@@ -406,6 +407,10 @@ class Sociedade(Urbano, Convivio, Fisica, Cenario):
         obs.world_facts = self.fatos_publicos()
         self._status_convivio(p, obs)
         obs.surroundings = self.arredores(p)
+        obs.status["ofertas"] = [{"de": sim.label(p, q), "quantidade": qtd, "preco": preco} for q, qtd, preco in self._ofertas_perto(p)]
+        for o in obs.status["ofertas"]:
+            obs.surroundings = obs.surroundings + [f"{o['de']} oferece {o['quantidade']:.1f} rações de comida a {brl(o['preco'])} cada "
+                                                   f"(quem quiser: comprar, alvo {o['de']})."]
         w = sim.world
         from ..psique import filhos_conhecidos
         conhecidos = filhos_conhecidos(sim, p)
@@ -657,6 +662,9 @@ class Sociedade(Urbano, Convivio, Fisica, Cenario):
             return self._comprar_carro(p)
         if (it.item or "comida") != "comida":
             return False, "Aqui só se vende comida.", {}, []
+        vendedor = self.sim.resolve_target(p, it.alvo)
+        if vendedor is not None and vendedor.pid in self.ofertas:
+            return self._comprar_de_pessoa(p, it, vendedor)
         alvo = self.sim.resolve_place(it.destino) if it.destino and self.p["rotina_no_mesmo_dia"] else None
         if alvo in self.sim.world.buildings and (here is None or alvo != here.bid):        # disse aonde ia: vai até lá, mesmo saindo de outra loja
             foi = self._ir_e_comprar(p, it.model_copy(update={"destino": self.sim.world.buildings[alvo].name}))
@@ -695,8 +703,10 @@ class Sociedade(Urbano, Convivio, Fisica, Cenario):
             return self._vender_carro(p)
         if (it.item or "comida") != "comida":
             return False, "O mercado só compra comida.", {}, []
+        if self.pontos.get(p.workplace or "", {}).get("dono") == p.pid:
+            return self._vender_na_minha_banca(p, it)
         if here is None or here.name not in self.MERCADOS or not self.mercado_aberto(here.bid):
-            return False, "Você precisa estar dentro de um mercado aberto para vender.", {}, []
+            return self._oferecer(p, it)
         qty = round(min(self._qty(it, 1), p.recursos.get("comida", 0.0)), 1)
         if qty <= 0:
             return False, "Você não tem comida para vender.", {}, []
@@ -708,6 +718,77 @@ class Sociedade(Urbano, Convivio, Fisica, Cenario):
         self.contadores["dinheiro_criado"] += total
         return True, f"Você vendeu {qty:.1f} rações por {brl(total)}.", \
             {"predio": here.bid, "quantidade": qty, "preco": price, "total": total}, []
+
+    def _ofertas_perto(self, p: Person) -> list[tuple[Person, float, float]]:
+        """Ofertas de até 3 dias, de gente viva, livre e perto, que ainda tem a comida."""
+        out = []
+        for pid, o in sorted(self.ofertas.items()):
+            q = self.sim.people[pid]
+            qtd = round(min(o["quantidade"], q.recursos.get("comida", 0.0)), 2)
+            if pid != p.pid and q.alive_human and pid not in self.presos and qtd >= 0.1 \
+                    and (self.sim.tick - o["tick"]) * self.dias <= max(3.0, self.dias) and self._perto(p, q):
+                out.append((q, qtd, o["preco"]))
+        return out
+
+    def _oferecer(self, p, it):
+        """Fora do mercado, vender é oferecer a quem está perto. Ninguém é obrigado a comprar."""
+        sim = self.sim
+        qty = round(min(self._qty(it, 1), p.recursos.get("comida", 0.0)), 1)
+        if qty <= 0:
+            return False, "Você não tem comida para vender.", {}, []
+        perto = [q for q in sim.acting_humans() if q.pid != p.pid and self._perto(p, q)]
+        if not perto:
+            return False, "Não há ninguém por perto para comprar. Procure gente ou um mercado.", {}, []
+        meu = sim.world.districts.get(p.home)
+        feiras = [self.preco_banca(k) for k in self.pontos if sim.world.districts.get(k) == meu]
+        preco = min(feiras) if feiras else round(self.preco_publico, 2)
+        self.ofertas[p.pid] = {"quantidade": qty, "preco": preco, "tick": sim.tick}
+        for q in perto:
+            txt = f"{sim.label(q, p)} está oferecendo {qty:.1f} rações de comida a {brl(preco)} cada"
+            sim.pending_witnessed.setdefault(q.pid, []).append(txt)
+            sim.remember(q.pid, "vi", txt, None, 5)
+        return True, f"Você ofereceu {qty:.1f} rações a {brl(preco)} cada. Só recebe se alguém aceitar comprar.", \
+            {"oferta": qty, "preco": preco}, [q.pid for q in perto]
+
+    def _comprar_de_pessoa(self, p, it, q):
+        achada = next((o for o in self._ofertas_perto(p) if o[0].pid == q.pid), None)
+        if achada is None:
+            return False, f"{it.alvo} não está mais oferecendo comida aqui.", {}, []
+        _, qtd, preco = achada
+        qty = math.floor(min(self._qty(it, qtd), qtd, p.recursos.get("dinheiro", 0.0) / max(preco, 0.01)) * 10 + 1e-6) / 10
+        if qty <= 0:
+            return False, f"Você não tem dinheiro para comprar (a ração custa {brl(preco)}).", {}, []
+        total = round(qty * preco, 2)
+        self.credit(p, "dinheiro", -total)
+        self.credit(q, "dinheiro", total)
+        self.credit(q, "comida", -qty)
+        self.credit(p, "comida", qty)
+        self.ofertas[q.pid]["quantidade"] = round(self.ofertas[q.pid]["quantidade"] - qty, 2)
+        if self.ofertas[q.pid]["quantidade"] < 0.1:
+            del self.ofertas[q.pid]
+        self.gastos["comida"] += total
+        self.sim.remember(q.pid, "vi", f"{self.sim.label(q, p)} comprou {qty:.1f} rações de mim por {brl(total)}", None, 6)
+        return True, f"Você comprou {qty:.1f} rações de {it.alvo} por {brl(total)}.", \
+            {"de": q.pid, "quantidade": qty, "preco": preco, "total": total}, [q.pid]
+
+    def _vender_na_minha_banca(self, p, it):
+        """Quem tem banca vende nela: abre, atende e, se disser quanto, põe à venda comida que é sua."""
+        here, bid = self._here(p), p.workplace
+        if here is None or here.bid != bid:
+            nome = self.sim.world.buildings[bid].name
+            ok, res, pay, vis = self.sim.apply(p, it.model_copy(update={"acao": "ir_para", "destino": nome}))
+            if not (ok and pay.get("chegou") and self.p["rotina_no_mesmo_dia"]):
+                return ok, res, pay, vis
+        b = self.pontos[bid]
+        b["atendido"] = self.sim.tick
+        poe = round(min(it.quantidade or 0.0, p.recursos.get("comida", 0.0)), 2) if b["estoque"] < (it.quantidade or 0.0) else 0.0
+        if poe > 0:
+            self.credit(p, "comida", -poe)
+            b["estoque"] = round(b["estoque"] + poe, 4)
+        if b["estoque"] < 0.1:
+            return False, "A sua banca está aberta, mas vazia. Para ter o que vender, compre dos produtores (abastecer).", {}, []
+        return True, f"A sua banca está aberta, com {b['estoque']:.1f} rações a {brl(self.preco_banca(bid))}. Quem quiser compra.", \
+            {"predio": bid, "pos_a_venda": poe, "estoque": b["estoque"]}, []
 
     def _perto(self, p: Person, q: Person) -> bool:
         w = self.sim.world

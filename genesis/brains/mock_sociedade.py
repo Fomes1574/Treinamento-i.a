@@ -45,6 +45,10 @@ def decidir(persona, obs: Observation, st: dict, regras: tuple[str, ...]) -> Int
     # 2) comida acabando (sobreviver vem antes de tudo)
     if dias_comida < 3 and s.get("chao_perto", 0) > 0 and "pegar" in (obs.acoes or ()):
         return Intent(acao="pegar", pensamento="Tem comida no chão, vou pegar.")
+    ofertas = [o for o in s.get("ofertas", []) if dinheiro >= o["preco"]] if dias_comida < 3 else []
+    if ofertas and r.random() < 0.6:                       # alguém perto está vendendo; aceitar é escolha
+        o = min(ofertas, key=lambda o: o["preco"])
+        return Intent(acao="comprar", alvo=o["de"], item="comida", quantidade=o["quantidade"], pensamento="Vou comprar de quem está oferecendo.")
     filhos_fome = s.get("filhos_com_fome", 0)
     if dias_comida < 3:
         failed = st.setdefault("mercado_falhou", {})

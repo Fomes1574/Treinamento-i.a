@@ -52,7 +52,7 @@ Ações possíveis:
 {acoes}
 Você é livre: pode trabalhar, ajudar, negociar, mentir, roubar, propor regras, começar projetos ou
 fazer qualquer outra coisa com acao_livre. Use nomes de pessoas e de lugares exatamente como aparecem
-em "Você vê" e em "Lugares conhecidos". Fale com suas próprias palavras; não repita frases de outras pessoas.
+em "Você vê" e em "Lugares conhecidos". Para chegar a um lugar use ir_para; mover anda só um passo. Fale com suas próprias palavras; não repita frases de outras pessoas.
 Em "pensamento", no máximo duas frases curtas, sempre em português.
 Responda APENAS com um objeto JSON neste esquema: {schema}"""
 
@@ -194,7 +194,7 @@ def make_client(spec: str):
 
 # ---------------------------------------------------------------- cérebro
 PROMPT_VERSION = 4          # surto
-PROMPT_VERSION_GERAL = 7    # demais cenários (7: emprego por escolha, comércio pequeno e vida urbana)
+PROMPT_VERSION_GERAL = 8    # demais cenários (7: vida urbana; 8: venda entre moradores e na própria banca)
 REFLEXAO_VERSION = 1
 # O que a rotina (mock) pode fazer no lugar do modelo entre uma chamada e outra. Qualquer outro ato
 # (roubar, quebrar, dar, atacar, protestar...) é escolha da pessoa e por isso passa pelo modelo.
